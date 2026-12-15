@@ -1,20 +1,21 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="입학통계">
-<meta name="theme-color" content="#1f4e8c">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UST 신입생 선발 통계 피벗</title>
 <meta name="claude:search" content="입학 지원자 로데이터·입학생 명단·정원표 엑셀을 넣어 연도·학기·전형·스쿨·전공별 피벗과 합격률·등록률·충원율을 보는 도구입니다. 정원 충원 현황, 공식 수치 대조, 재적생 추이 탭이 있고, 표와 막대·선 도표로 보여줍니다. 입학 통계 대시보드, 피벗 테이블.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a63ad'/%3E%3Cstop offset='1' stop-color='%23163a6b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Crect x='13' y='34' width='9' height='16' rx='2' fill='%23fff' opacity='.75'/%3E%3Crect x='27.5' y='25' width='9' height='25' rx='2' fill='%23fff' opacity='.9'/%3E%3Crect x='42' y='14' width='9' height='36' rx='2' fill='%23ffb400'/%3E%3Crect x='10' y='51' width='44' height='3' rx='1.5' fill='%23fff' opacity='.6'/%3E%3C/svg%3E">
-<script src="lib/xlsx.full.min.js"></script>
-<script src="lib/chart.umd.min.js"></script>
+<!-- 아이패드·PC에 '앱으로 설치'할 때 쓰는 정보 (웹 주소로 올렸을 때만 작동) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="입학 통계">
+<meta name="theme-color" content="#1f4e8c">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>/* 아티팩트(claude.ai)처럼 cdn.sheetjs.com이 막힌 곳에서는 jsDelivr 사본을 씀 */ window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root{
     --bg:#f6f7f9; --panel:#fff; --ink:#1d2430; --muted:#667085; --line:#e3e6eb; --line2:#cfd4dc;
@@ -22,8 +23,8 @@
     --sub:#f2f4f7; --total:#e9edf3;
   }
   *{box-sizing:border-box}
-  body{margin:0;-webkit-text-size-adjust:100%;font-family:"Malgun Gothic","맑은 고딕",-apple-system,"Apple SD Gothic Neo","Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
-  header{background:var(--brand);color:#fff;padding:calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left));display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:20}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕",-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
+  header{background:var(--brand);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:20}
   header h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap}
   nav{display:flex;gap:4px;flex-wrap:wrap}
   nav button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
@@ -59,6 +60,23 @@
   .tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:6px}
   .tablewrap table.grid th, .tablewrap table.grid td{border-top:none;border-left:none}
   .pivot-layout{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+  .pivot-layout>div{min-width:0}
+  #tab-pivot:not(.custom) #pivotCtl, #tab-pivot:not(.custom) #pvBuilder{display:none}
+  #tab-pivot:not(.custom) .pivot-layout{grid-template-columns:1fr}
+  #tab-pivot.custom #pvModeBtn{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .rpparams{gap:14px;font-size:13px;padding:8px 10px;background:#f6f8fb;border-radius:8px;margin-bottom:8px}
+  .rpcat{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:start;padding:5px 0;border-top:1px solid var(--line)}
+  .rpcat:first-child{border-top:none}
+  .rpcat .cn{font-weight:700;font-size:12.5px;color:var(--brand);padding-top:5px}
+  .rpcat .chip{font-size:12.5px;padding:4px 11px}
+  #rpDesc .q{background:var(--brand-soft);border-radius:6px;padding:7px 10px;margin-bottom:6px;font-size:13px}
+  #rpDesc .q b{color:var(--brand)}
+  #pvInsight .ins-box{border-left:3px solid var(--brand);background:#fafbfd;padding:6px 10px;margin:6px 0;font-size:12.5px;line-height:1.7}
+  #pvInsight .up{color:var(--up);font-weight:600} #pvInsight .dn{color:var(--down);font-weight:600}
+  @media(max-width:700px){.rpcat{grid-template-columns:1fr}}
+  #pvOptsBox{margin:2px 0 4px} #pvOptsBox summary{cursor:pointer;font-size:12.5px;color:var(--brand);font-weight:600;padding:3px 0}
+  #tab-pivot.custom #pvOptsBox:not([open]) summary{color:var(--brand)}
+  .rpcat.fav .cn{color:#b7791f} .rpcat.fav .chip{border-color:#e6c27a}
   @media (max-width:1100px){.pivot-layout{grid-template-columns:1fr}}
   .ctl label.lbl{display:block;font-weight:600;margin:10px 0 4px}
   .ctl select{width:100%}
@@ -67,6 +85,32 @@
   .chip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
   .meas{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
   .meas label{display:flex;gap:5px;align-items:center;font-size:12px;cursor:pointer}
+  /* 피벗 끌어놓기 */
+  .fgroup{margin-top:8px} .fgroup .gt{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .fld{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:14px;padding:4px 10px;background:#fff;font-size:12px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;margin:0 4px 4px 0}
+  .fld:hover{border-color:var(--brand);color:var(--brand)}
+  .fld.used{background:var(--brand-soft);border-color:#b9cbe6;color:var(--brand)}
+  .fld.meas{border-radius:6px} .fld.meas.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .fld .cnt{font-size:10px;background:#fff;color:var(--brand);border-radius:8px;padding:0 5px}
+  .fld .rm{border:none;background:none;color:inherit;opacity:.6;cursor:pointer;padding:0 0 0 2px;font:inherit}
+  .fld .rm:hover{opacity:1}
+  .zones{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .zone{border:1.5px dashed var(--line2);border-radius:8px;padding:6px 8px;min-height:62px;background:#fbfcfd;transition:background .1s}
+  .zone .zt{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;display:flex;gap:6px;align-items:center}
+  .zone .zc{display:flex;flex-wrap:wrap;align-items:center;min-height:28px}
+  .zone .zc:empty::after{content:'여기에 놓기';color:#a0a7b4;font-size:12px}
+  .zone.over{border-color:var(--brand);background:var(--brand-soft)}
+  .zone .fld{background:#fff}
+  .ins{width:3px;height:22px;background:var(--brand);border-radius:2px;margin:0 3px 4px 0}
+  .ghost{position:fixed;z-index:200;pointer-events:none;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.2);transform:rotate(-2deg)}
+  .pvopts{margin-top:8px;font-size:12px;gap:12px} .pvopts select{padding:2px 4px}
+  .menu{position:absolute;z-index:60;background:#fff;border:1px solid var(--line2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:4px;display:flex;flex-direction:column;min-width:150px}
+  .menu button{border:none;background:none;text-align:left;padding:8px 10px;font:inherit;cursor:pointer;border-radius:5px}
+  .menu button:hover{background:var(--brand-soft);color:var(--brand)}
+  #pvTable td.rh{cursor:pointer} #pvTable td.rh:hover{text-decoration:underline;color:var(--brand)}
+  #pvTable tbody td:first-child,#pvTable thead tr:first-child th:first-child{position:sticky;left:0;z-index:1;background:#fff}
+  #pvTable thead tr:first-child th:first-child{z-index:3;background:#f0f3f7}
+  #pvTable tr.subtotal td:first-child{background:var(--sub)} #pvTable tr.total td:first-child{background:var(--total)}
   .pop{position:absolute;z-index:50;background:#fff;border:1px solid var(--line2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:10px;width:320px;max-height:420px;display:flex;flex-direction:column}
   .pop .list{overflow:auto;flex:1;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
   .pop .list label{display:flex;gap:6px;align-items:center;padding:2px 0;font-size:12px;cursor:pointer}
@@ -75,6 +119,12 @@
   .kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
   .kpi .k{color:var(--muted);font-size:12px}
   .kpi .v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpirow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px}
+  .kpirow .lab{font-weight:700;color:var(--brand);font-size:13px}
+  .kpirow.all{padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:10px}
+  .kpis.sm{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+  .kpis.sm .kpi{padding:6px 10px;background:var(--sub)} .kpis.sm .v{font-size:17px}
+  @media(max-width:700px){.kpirow{grid-template-columns:1fr;gap:4px}}
   .chartbox{position:relative;height:380px}
   .dropzone{border:2px dashed var(--line2);border-radius:8px;padding:14px;text-align:center;color:var(--muted)}
   .dropzone.over{border-color:var(--brand);background:var(--brand-soft)}
@@ -86,17 +136,15 @@
   table.grid td.same{color:#2a7a3b}
   .refnote{font-size:11px;color:var(--muted);margin-top:3px}
   .formgrid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  @media (pointer:coarse){ nav button,button.b,label.b{padding:8px 13px} select,input[type=text],input[type=number]{font-size:16px} .chip{padding:6px 12px;font-size:13px} .meas label{padding:3px 0} }
-  @media (display-mode:standalone){ header{flex-wrap:wrap} #status{margin-left:0} }
   .formgrid input[type=text]{width:150px} .formgrid input[type=number]{width:80px}
 </style>
 </head>
 <body>
 <header>
-  <h1>UST 신입생 선발 통계</h1>
+  <h1>UST 신입생 선발 통계 <small style="font-size:11px;font-weight:400;opacity:.7" title="앱 버전(고친 날짜). 아이패드에서 이 날짜가 같으면 최신입니다.">v2026.12.15</small></h1>
   <nav id="nav">
     <button data-tab="dash" class="on">요약</button>
-    <button data-tab="pivot">피벗 분석</button>
+    <button data-tab="pivot">분석</button>
     <button data-tab="quota">정원 충원 현황</button>
     <button data-tab="refs">공식 수치 대조</button>
     <button data-tab="enroll">재적생</button>
@@ -128,46 +176,81 @@
 
   <!-- ===================== 피벗 ===================== -->
   <section class="tab" id="tab-pivot">
+    <div class="panel" id="rpPanel">
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">분석 모음</h2>
+        <span class="muted small">분석을 고르고 년도·범위만 정하면 표와 도표가 바로 나옵니다.</span>
+        <span style="margin-left:auto"></span>
+        <button class="b" id="pvModeBtn">✋ 직접 구성하기 (끌어놓기)</button>
+      </div>
+      <div class="row rpparams">
+        <label>기준 년도 <select id="rpYear"></select></label>
+        <label>비교 기간 <select id="rpSpan"><option value="1">기준 년도만</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="0">전체 년도</option></select></label>
+        <label>시기 <select id="rpTerm"><option value="">전기+후기</option><option>전기</option><option>후기</option></select></label>
+        <label title="기준 년도에 아직 진행되지 않은 시기·차수는 다른 해에서도 빼고 비교합니다"><input type="checkbox" id="rpSame"> 기준 년도 진행분까지만 비교</label>
+        <label>범위 <select id="rpScope"><option value="">전체</option><option value="in">정원내 (일반+외국인)</option><option value="일반">일반 정원</option><option value="외국인">외국인 정원</option><option value="정원외">정원외</option><option value="tr:일반전형">일반전형만</option><option value="tr:특별전형">특별전형만 (외국인 대상)</option></select></label>
+      </div>
+      <div id="rpList"></div>
+    </div>
     <div class="pivot-layout">
       <div class="panel ctl" id="pivotCtl">
-        <h2>보기 구성</h2>
-        <label class="lbl">행 (순서대로, 최대 3개)</label>
-        <select id="pvRow1"></select>
-        <select id="pvRow2" style="margin-top:4px"></select>
-        <select id="pvRow3" style="margin-top:4px"></select>
-        <label class="lbl">열 (비교 기준)</label>
-        <select id="pvCol"></select>
-        <label class="row small" style="margin-top:6px"><input type="checkbox" id="pvDelta" checked> 열끼리 증감·증감률 표시 (직전 열 대비)</label>
-        <label class="lbl">수치</label>
-        <div class="meas" id="pvMeasures"></div>
-        <label class="lbl">필터 <button class="x small" id="pvClearFilters">모두 해제</button></label>
-        <div class="chips" id="pvFilters"></div>
-        <label class="lbl">정렬</label>
-        <select id="pvSort"><option value="label">이름순</option><option value="value">첫 수치 큰 순</option></select>
-        <label class="row small" style="margin-top:6px"><input type="checkbox" id="pvHideZero" checked> 지원·입학 모두 0인 행 숨기기</label>
+        <h2>항목 <span class="muted small">끌어서 오른쪽 칸에 놓기 · 눌러서 바로 넣기</span></h2>
+        <input type="text" id="pvFieldSearch" placeholder="항목 찾기" style="width:100%">
+        <div id="pvFields"></div>
+        <label class="lbl">수치 <span class="muted small">(눌러서 켜고 끄기, 끌어서 순서 바꾸기)</span></label>
+        <div id="pvMeasList"></div>
         <label class="lbl">저장한 보기</label>
-        <div class="row"><input type="text" id="pvPresetName" placeholder="보기 이름" style="flex:1"><button class="b" id="pvPresetSave">저장</button></div>
+        <div class="row"><input type="text" id="pvPresetName" placeholder="지금 보기에 이름 붙여 저장" style="flex:1"><button class="b" id="pvPresetSave">저장</button></div>
         <div id="pvPresets" style="margin-top:6px"></div>
       </div>
       <div>
+        <div class="panel" id="pvBuilder">
+          <div class="zones">
+            <div class="zone" data-zone="filters"><div class="zt">필터 <button class="x small" id="pvClearFilters">모두 해제</button></div><div class="zc"></div></div>
+            <div class="zone" data-zone="cols"><div class="zt">열 <span class="muted small">(비교 기준, 최대 2개)</span></div><div class="zc"></div></div>
+            <div class="zone" data-zone="rows"><div class="zt">행 <span class="muted small">(위에서부터 묶음, 최대 4개)</span></div><div class="zc"></div></div>
+            <div class="zone" data-zone="vals"><div class="zt">값</div><div class="zc"></div></div>
+          </div>
+        </div>
         <div class="panel">
-          <div class="row" style="margin-bottom:8px">
-            <h2 style="margin:0">결과</h2>
+          <div class="row" style="margin-bottom:6px">
+            <h2 style="margin:0" id="pvTitle">결과</h2>
             <span class="muted small" id="pvInfo"></span>
             <span style="margin-left:auto"></span>
             <button class="b" id="pvCopy">표 복사 (엑셀·한글 붙여넣기)</button>
             <button class="b" id="pvXlsx">엑셀 저장</button>
           </div>
+          <div id="rpDesc"></div>
+          <details id="pvOptsBox"><summary>표 옵션 <span class="muted small">(비율로 보기·증감·정렬·상위 몇 개·색칠)</span></summary>
+          <div class="row pvopts">
+            <button class="b" id="pvSwap" title="행과 열을 맞바꿉니다">⇄ 행·열 바꾸기</button>
+            <label>값 표시 <select id="pvShow">
+              <option value="raw">그대로</option><option value="pctCol">열 안에서 비율(%)</option><option value="pctRow">행 안에서 비율(%)</option><option value="pctAll">전체 대비 비율(%)</option><option value="pctParent">바로 위 묶음 안에서 비율(%)</option>
+            </select></label>
+            <label>증감 <select id="pvDelta"><option value="prev">직전 열 대비</option><option value="first">첫 열 대비</option><option value="">표시 안 함</option></select></label>
+            <label>정렬 <select id="pvSort"><option value="label">이름순</option><option value="value">큰 순</option><option value="asc">작은 순</option></select></label>
+            <label>정렬 기준 <select id="pvSortBy"></select></label>
+            <label>상위 <select id="pvTop"><option value="0">전부</option><option>5</option><option>10</option><option>20</option><option>30</option><option>50</option></select></label>
+            <label><input type="checkbox" id="pvHeat"> 색으로 크기 보기</label>
+            <label><input type="checkbox" id="pvHideZero" checked> 0인 행 숨기기</label>
+            <button class="x" id="pvReset">처음 상태로</button>
+          </div>
+          </details>
+          <div id="pvInsight"></div>
           <div id="pvNote"></div>
           <div class="tablewrap"><table class="grid" id="pvTable"></table></div>
         </div>
         <div class="panel">
           <div class="row" style="margin-bottom:8px">
             <h2 style="margin:0">도표</h2>
+            <label>도표에 넣을 것 <select id="chSel">
+              <option value="leaf">표의 각 행</option><option value="sub">큰 묶음별 (소계)</option><option value="total">합계만</option><option value="pick">직접 고르기…</option>
+            </select></label>
+            <button class="b" id="chPick" style="display:none">행 고르기 <span id="chPickN"></span></button>
+            <label>가로축 <select id="chAxis"><option value="auto">자동</option><option value="rows">행 (스쿨·전형 등)</option><option value="cols">열 (년도 등)</option></select></label>
             <label>수치 <select id="chMeasure"></select></label>
-            <label>모양 <select id="chType"><option value="bar">막대</option><option value="hbar">가로 막대</option><option value="line">꺾은선</option><option value="stack">누적 막대</option></select></label>
-            <label>표시 행 수 <select id="chTop"><option>15</option><option selected>30</option><option>60</option></select></label>
-            <span class="muted small">행 = 가로축, 열 = 계열</span>
+            <label>모양 <select id="chType"><option value="bar">막대</option><option value="hbar">가로 막대</option><option value="line">꺾은선</option><option value="stack">누적 막대</option><option value="stack100">100% 누적 막대</option><option value="funnel">선발 단계 (수치를 가로축)</option></select></label>
+            <label>최대 <select id="chTop"><option>15</option><option selected>30</option><option>60</option></select>개</label>
             <span style="margin-left:auto"></span>
             <button class="b" id="chPng">그림 저장</button>
           </div>
@@ -222,7 +305,7 @@
         <label>시기 <select id="rfTerm"><option value="">연간</option><option>전기</option><option>후기</option></select></label>
         <button class="b" id="rfTemplate">입력 템플릿 받기</button>
       </div>
-      <div class="dropzone" data-kind="ref">파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="ref"></label></div>
+      <div class="dropzone" data-kind="ref">여기로 파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="ref"></label></div>
       <h3>직접 입력</h3>
       <div class="formgrid">
         <select id="rfmSrc"><option>결과보고</option><option>대학현황</option><option>입학통계</option></select>
@@ -268,7 +351,7 @@
       <div class="row" style="margin-bottom:8px">
         <label>기준일(파일 이름에 없을 때) <input type="text" id="enDate" style="width:120px"></label>
       </div>
-      <div class="dropzone" data-kind="enroll">파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="enroll"></label></div>
+      <div class="dropzone" data-kind="enroll">여기로 파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="enroll"></label></div>
       <h3>재적생으로 셀 학적상태</h3>
       <div id="enStatus" class="chips"></div>
       <p class="muted small" style="margin:4px 0 0">기본은 재학+휴학(고등교육통계 재적생 기준). 수료·졸업·제적 등은 꺼져 있습니다. 집계표 파일은 상태 구분이 없어 "(미구분)"으로 들어갑니다.</p>
@@ -314,7 +397,7 @@
       <p class="muted small" style="margin:0 0 8px">입학관리시스템의 "지원자전체정보목록" 엑셀을 그대로 넣으세요. 여러 파일·여러 시트 한 번에 가능.
         같은 <b>년도·시기·차수·모집전형</b> 묶음이 이미 있으면 새 파일 것으로 <b>교체</b>합니다(최신본 덮어쓰기).
         이름·연락처·주소·생년월일은 저장하지 않습니다(명단 대조용 암호화 키만 보관). 작성중(미제출) 건은 제외합니다.</p>
-      <div class="dropzone" data-kind="app">파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" data-kind="app"></label></div>
+      <div class="dropzone" data-kind="app">여기로 파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" data-kind="app"></label></div>
     </div>
     <div class="panel">
       <h2>2. 정원 현황</h2>
@@ -324,7 +407,7 @@
         <label>파일에 년도가 없을 때 <select id="upQYear"></select></label>
         <label>구분 <select id="upQCls"><option>일반</option><option>외국인</option></select></label>
       </div>
-      <div class="dropzone" data-kind="quota">파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="quota"></label></div>
+      <div class="dropzone" data-kind="quota">여기로 파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="quota"></label></div>
     </div>
     <div class="panel">
       <h2>3. 입학생 명단 (최종 관리 명단)</h2>
@@ -336,7 +419,7 @@
         <label>시기 <select id="upRTerm"><option>전기</option><option>후기</option><option value="연간">연간(전기·후기 합친 명단)</option></select></label>
         <span class="muted small">(파일 안에 년도·시기 열이 있으면 그 값을 씁니다)</span>
       </div>
-      <div class="dropzone" data-kind="roster">파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="roster"></label></div>
+      <div class="dropzone" data-kind="roster">여기로 파일을 끌어다 놓거나 <label class="b p">파일 선택<input type="file" multiple accept=".xlsx,.xls,.xlsm" data-kind="roster"></label></div>
     </div>
     <div class="panel">
       <h2>불러오기 기록</h2>
@@ -350,7 +433,7 @@
         <button class="b" id="bkExport">전체 백업 파일 저장(.json)</button>
         <label class="b">백업 불러오기<input type="file" id="bkImport" accept=".json"></label>
         <button class="b" id="bkClear" style="color:var(--up)">전체 삭제</button>
-        <span class="muted small">데이터는 이 기기(이 앱) 안에만 저장됩니다. PC↔iPad로 옮길 땐 백업 파일(.json)을 저장해 다른 쪽에서 "백업 불러오기" 하세요.</span>
+        <span class="muted small">데이터는 이 PC의 이 브라우저 안에만 저장됩니다. 다른 PC·브라우저로 옮길 땐 백업 파일을 쓰세요.</span>
       </div>
     </div>
   </section>
@@ -374,6 +457,11 @@
             <li><b>일반 정원</b>: 일반전형(일반전형 전문석사 포함).</li>
             <li><b>외국인 정원</b>(특별전형 140명): 외국인 전형만.</li>
             <li><b>정원외</b>: 외국인전문석사(=LPEM, 같은 전형을 부르는 두 이름이라 한 전형으로 합쳐 보여줌), 장학 전형(LPDP·KOICA·KITECH·IAEA-RCA·KIMM 등 — LPDP는 LPEM과 다른 전형), 재외국민, 계약학과(재교육·채용조건), 위탁, 북한이탈주민. 충원율 계산에서 빠집니다.</li>
+          </ul></li>
+        <li><b>모집전형 구분</b>: 이 앱에서 <b>특별전형 = 외국인 국적 대상 전형</b>만 뜻합니다(외국인, LPEM, 장학 전형, 재외국민 등).
+          <ul>
+            <li>원서상 특별전형이라도 <b>내국인 대상</b>인 전형(위탁생, 북한이탈주민 등 — 주로 2차에서 일반전형과 같이 선발)은 <b>일반전형</b>으로 보고, 정원은 <b>정원외</b>로 셉니다. 세부전형 지원자 대다수가 내국인이면 내국인 대상으로 판단합니다.</li>
+            <li>세부전형은 늘 <b>일반전형 쪽이 먼저, 그다음 특별전형, 계약학과전형</b> 순으로 나열하고, 같은 묶음 안에서는 인원이 많은 전형부터 보여줍니다.</li>
           </ul></li>
         <li><b>정원 배정 순서</b>: 정원표 <b>아래쪽 줄(플래그십·전문석사·창업전문석사)이 스쿨 정원보다 먼저</b>입니다.
           해당 입학생을 그 줄에 먼저 채우고(전기 1차 → 전기 2차 → 후기 순), 그 줄이 다 차면 남는 사람은 <b>소속 스쿨 정원</b>으로 넘어갑니다. 나머지 입학생은 소속 스쿨 정원으로 셉니다.</li>
@@ -413,8 +501,24 @@
       <ol>
         <li><b>데이터 관리</b>에서 지원자 로데이터, 정원 현황, 입학생 명단을 올립니다. 한 번 올리면 이 브라우저에 저장되어 다음에 열 때 그대로 있습니다.</li>
         <li>새 차수 결과가 나오면 그 파일만 다시 올리면 됩니다. 같은 년도·시기·차수·모집전형 묶음은 자동 교체됩니다.</li>
-        <li><b>피벗 분석</b>: 행(예: 스쿨 → 전공), 열(예: 년도), 수치(지원·합격·등록·합격률 등)를 고르고 필터로 범위를 좁힙니다.
-          열을 고르면 직전 열 대비 증감(▲▼)이 함께 나옵니다. 자주 쓰는 구성은 "저장한 보기"로 남겨두세요.</li>
+        <li><b>분석 → 분석 모음</b>: 총괄·정원·스쿨·전형·지원자 구성·선발 품질로 나눈 분석 틀 중 하나를 누르고, 기준 년도·비교 기간·시기·범위만 고르면 표와 도표가 나옵니다.
+          <ul>
+            <li>진행 중인 해(예: 전기만 끝난 해)는 "기준 년도 진행분까지만 비교"를 켜야 작년 같은 시기와 공정하게 비교됩니다. 켜지 않으면 표 위에 주의 문구가 뜹니다.</li>
+            <li>표 위 파란 상자에 전년 대비 전체 증감과 많이 늘어난·줄어든 곳 3개씩이 자동으로 나옵니다.</li>
+            <li>고른 분석을 조금 바꾸고 싶으면 "직접 구성하기"를 눌러 그 상태에서 끌어놓기로 고칩니다.</li>
+            <li><b>도표</b>: "도표에 넣을 것"에서 <b>표의 각 행 / 큰 묶음별(소계) / 합계만 / 직접 고르기</b>를 고릅니다. 예) 특별전형 세부전형 3개년 표를 보면서 도표는 "합계만" + 수치 "인원 수치 모두" + 꺾은선 → 3년 합계 흐름.
+              가로축은 자동(넣을 행이 적으면 년도가 가로축)이고 직접 바꿀 수도 있습니다. 표에서 행 이름(합계 포함)을 눌러 "도표에 이것만 / 더하기 / 빼기"도 됩니다. 같은 분석에서 년도·범위를 바꿔도 도표 설정은 유지됩니다.</li>
+          </ul>
+        </li>
+        <li><b>직접 구성하기</b>: 왼쪽 항목(스쿨·전공·년도 등)을 끌어서 <b>행·열·필터</b> 칸에 놓습니다. 누르기만 하면 어디에 넣을지 고르는 메뉴가 뜹니다(아이패드는 손가락으로 살짝 길게 누른 뒤 끌거나, 그냥 눌러서 메뉴 사용).
+          <ul>
+            <li>칸 안의 항목을 끌어 순서를 바꾸거나, 칸 밖으로 끌어내면 빠집니다(✕로도 뺄 수 있음). 필터 칸의 항목을 누르면 값을 골라 거릅니다.</li>
+            <li>수치는 왼쪽 아래 목록을 눌러 켜고 끕니다. <b>빠른 분석</b> 단추로 자주 쓰는 구성을 바로 불러옵니다.</li>
+            <li>값 표시: 그대로 / 열 안에서 비율 / 행 안에서 비율 / 전체 대비 비율. 증감: 직전 열 대비 또는 첫 열 대비. "색으로 크기 보기"로 큰 값을 진하게 표시합니다.</li>
+            <li>표에서 행 이름을 누르면 "이것만 보기 / 이것 빼고 보기"로 바로 좁힐 수 있습니다. 마지막 구성은 저절로 기억됩니다.</li>
+            <li>자주 쓰는 구성은 "저장한 보기"로 이름 붙여 남겨두세요.</li>
+          </ul>
+        </li>
         <li><b>정원 충원 현황</b>: 정원 파일 기준으로 스쿨·플래그십별 충원과 잔여정원을 계산합니다. 전환·재입학 칸만 손으로 채우면 됩니다.</li>
         <li>표는 "표 복사"로 엑셀·한글에 바로 붙여넣을 수 있고, "엑셀 저장"으로 파일로도 받을 수 있습니다.</li>
       </ol>
@@ -429,7 +533,7 @@
       </ul>
       <h3>개인정보</h3>
       <p>파일은 이 브라우저 안에서만 읽고, 서버로 보내지 않습니다. 이름·이메일·전화·주소·생년월일은 저장하지 않으며, 명단 대조를 위해 성명+생년월일로 만든 되돌릴 수 없는 키만 보관합니다.
-        (엑셀 읽기·도표 프로그램도 앱 안에 들어 있어 한 번 연 뒤에는 인터넷 없이도 열립니다.)</p>
+        (엑셀을 읽는 SheetJS, 도표용 Chart.js 프로그램만 인터넷에서 받아옵니다.)</p>
     </div>
   </section>
 </main>
@@ -482,7 +586,7 @@ const normTerm = v => { const s = str(v); return /후/.test(s) ? '후기' : /전
 const normRound = v => { const s = str(v); if (/^\d+$/.test(s)) return s + '차'; return s; };
 const normDegree = v => { const s = str(v); if (/통합/.test(s)) return '통합'; if (/박사/.test(s)) return '박사'; if (/석사/.test(s)) return '석사'; return s; };
 const ORDER = {
-  t: ['전기', '후기', '(미상)'], r: ['1차', '2차', '추가', '(명단)'], dg: ['석사', '통합', '박사'], dg2: ['석사', '박사·통합'],
+  t: ['전기', '후기', '(미상)'], r: ['1차', '2차', '추가', '(명단)'], dg: ['박사', '통합', '석사'], dg2: ['박사·통합', '석사'],
   cls: ['일반', '외국인', '정원외'], qin: ['정원내', '정원외'], tr: ['일반전형', '특별전형', '계약학과전형'], kf: ['내국인', '외국인']
 };
 function cmpVal(dim, a, b) {
@@ -782,6 +886,17 @@ async function ingest(kind, files) {
         if (Object.keys(adjust).length) { for (const k of Object.keys(S.adjust)) if (ycs.has(k.split('|').slice(0, 2).join('|'))) delete S.adjust[k]; Object.assign(S.adjust, adjust); }
         if (!Object.keys(values).length) { logMsg(`✗ ${f.name}: 정원 숫자를 찾지 못함`); continue; }
         for (const u of units) if (!S.quota.units.find(x => x.key === u.key)) S.quota.units.push(u);
+        // 학년도·정원구분 단위로 통째 교체(줄 이름이 파일마다 달라 섞이면 정원이 이중으로 잡힘).
+        // 잔여정원현황(한 해짜리)이 기준값: 여러 해 요약표는 잔여정원현황이 없는 학년도만 채움.
+        S.quota.src = S.quota.src || {};
+        const residual = /잔여\s*정원/.test(f.name) || !!nmY;
+        const kept = [];
+        for (const yc of ycs) {
+          if (!residual && S.quota.src[yc]?.residual) { kept.push(yc.replace('|', ' ')); for (const k of Object.keys(values)) if (k.startsWith(yc + '|')) delete values[k]; continue; }
+          for (const k of Object.keys(S.quota.values)) if (k.startsWith(yc + '|')) delete S.quota.values[k];
+          S.quota.src[yc] = { file: f.name, residual };
+        }
+        if (kept.length) logMsg(`   (${kept.join(', ')}은 잔여정원현황 값이 있어 이 파일 값으로 바꾸지 않음)`);
         Object.assign(S.quota.values, values);
         const yc = [...new Set(Object.keys(values).map(k => k.split('|').slice(0, 2).join(' ')))].sort();
         logMsg(`✓ ${f.name}: 정원단위 ${units.length}개, ${yc.join(', ')}` + (notes.length ? '\n   ' + notes.join('\n   ') : ''));
@@ -913,20 +1028,37 @@ function buildFacts() {
   const byYT = {};
   for (const f of facts) if (f.roster) (byYT[f.y + '|' + f.t] ||= []).push(f);
   const stats = {};
+  // 명단은 같은 학년도 전체(전기+후기) 지원자에서 찾음: 같은 시기를 먼저 보고, 없으면 다른 시기.
+  // (전기 지원자가 후기에 입학하는 등 시기가 어긋나는 경우가 있어, 시기별로만 찾으면 '명단에만'으로 이중 집계되어 정원을 넘음)
+  const poolOf = ro => {
+    const same = ro.t === '연간' ? [] : (byYT[ro.y + '|' + ro.t] || []);
+    const rest = ['전기', '후기'].filter(t => t !== ro.t).flatMap(t => byYT[ro.y + '|' + t] || []);
+    return [...same, ...rest];
+  };
+  const left = [];
+  // 1단계: 수험번호·성명+생년월일로 정확히 대조 (추정 대조가 남의 짝을 먼저 가져가지 않도록 먼저 전부 처리)
   for (const ro of S.rosters) {
     const yt = ro.y + '|' + ro.t;
-    const pool = ro.t === '연간' ? [...(byYT[ro.y + '|전기'] || []), ...(byYT[ro.y + '|후기'] || [])] : (byYT[yt] || []);
     const st = (stats[yt] ||= { total: 0, key: 0, prof: 0, none: 0 }); st.total++;
+    const pool = poolOf(ro);
+    // 한 사람이 여러 번(다른 스쿨·차수) 지원한 경우가 있어, 실제 입학한 지원 건을 골라야 함:
+    // 명단과 같은 스쿨 → 등록완료 → 최종합격 → 같은 시기 순으로 우선
+    const best = list => {
+      let m = null, ms = -1;
+      for (const f of list) { const s = (norm(f.sc) === norm(ro.sc) ? 8 : 0) + (f.reg ? 4 : 0) + (f.fin ? 2 : 0) + (f.t === ro.t ? 1 : 0); if (s > ms) { m = f; ms = s; } }
+      return m;
+    };
     let m = null;
-    if (ro.no) m = pool.find(f => !f.ent && f.no && f.no === ro.no);
-    if (!m && ro.hk) m = pool.find(f => !f.ent && f.hk && f.hk === ro.hk);
-    if (m) st.key++;
-    else {
-      const sameProfile = f => !f.ent && norm(f.sc) === norm(ro.sc) && (!ro.mj || norm(f.mj) === norm(ro.mj)) && (!ro.dg || f.dg === ro.dg) && (!ro.nat || f.nat === ro.nat);
-      m = pool.find(f => f.reg && sameProfile(f)) || pool.find(f => f.fin && sameProfile(f)) || pool.find(f => f.wait && sameProfile(f));
-      if (m) st.prof++;
-    }
-    if (m) { m.ent = 1; continue; }
+    if (ro.no) m = best(pool.filter(f => !f.ent && f.no && f.no === ro.no));
+    if (!m && ro.hk) m = best(pool.filter(f => !f.ent && f.hk && f.hk === ro.hk));
+    if (m) { st.key++; m.ent = 1; } else left.push(ro);
+  }
+  // 2단계: 나머지는 스쿨·전공·학위·국적이 같은 합격·등록자로 추정 대조
+  for (const ro of left) {
+    const st = stats[ro.y + '|' + ro.t], pool = poolOf(ro);
+    const sameProfile = f => !f.ent && norm(f.sc) === norm(ro.sc) && (!ro.mj || norm(f.mj) === norm(ro.mj)) && (!ro.dg || f.dg === ro.dg) && (!ro.nat || f.nat === ro.nat);
+    const m = pool.find(f => f.reg && sameProfile(f)) || pool.find(f => f.fin && sameProfile(f)) || pool.find(f => f.wait && sameProfile(f));
+    if (m) { st.prof++; m.ent = 1; continue; }
     st.none++;
     const sub = kindSub(ro.kind);
     facts.push({
@@ -934,8 +1066,15 @@ function buildFacts() {
       g: ro.g || '(미상)', nat: ro.nat || '(미상)', univ: ro.univ || '(미상)', apply: 0, elig: 0, p1: 0, p2: 0, fin: 0, wait: 0, reg: 0, ent: 1, roster: true, rosterOnly: true
     });
   }
+  // '특별전형'은 늘 외국인 국적 대상 전형만 뜻함 (2026-12-11 사용자 확정).
+  // 내국인 대상 특별전형(위탁생·북한이탈주민 등, 주로 2차에서 같이 뽑음)은 일반전형으로 보고 정원외로 셈.
+  // 판단: 특별전형 세부전형 중 지원자 대다수가 내국인이면 내국인 대상으로 봄 (재외국민은 대다수 외국 국적이라 특별 유지).
+  const natCnt = {};
+  for (const f of facts) if (f.tr === '특별전형') { const o = natCnt[f.sub] ||= { k: 0, f: 0 }; f.nat === '대한민국' ? o.k++ : f.nat && f.nat !== '(미상)' ? o.f++ : 0; }
+  const domestic = sub => /위탁|북한/.test(norm(sub)) || (natCnt[sub] && natCnt[sub].k > natCnt[sub].f);
+  for (const f of facts) if (f.tr === '특별전형' && domestic(f.sub)) { f.tr = '일반전형'; f.domSpecial = true; }
   for (const f of facts) {
-    f.cls = clsOf(f.sub, f.tr);
+    f.cls = f.domSpecial && !S.settings.cls[f.sub] ? '정원외' : clsOf(f.sub, f.tr);
     f.qin = f.cls === '정원외' ? '정원외' : '정원내';
     f.unit = unitOf(f);
     f.yt = `${f.y} ${f.t}`;
@@ -943,7 +1082,18 @@ function buildFacts() {
     f.dg2 = f.dg === '석사' ? '석사' : (f.dg === '박사' || f.dg === '통합') ? '박사·통합' : f.dg;
     f.kf = f.nat === '대한민국' ? '내국인' : f.nat === '(미상)' ? '(미상)' : '외국인';
   }
+  // 세부전형 정렬: 일반전형 → 특별전형 → 계약학과전형, 그 안에서는 인원(지원, 없으면 입학) 많은 순
+  setSubOrder(facts);
   FACTS = facts; FACTS.rosterStats = stats;
+}
+// 세부전형 순서: 일반전형 → 특별전형 → 계약학과전형, 같은 묶음 안에서는 (지금 보는 범위의) 인원 많은 순
+function setSubOrder(facts) {
+  const trRank = t => { const i = ORDER.tr.indexOf(t); return i < 0 ? 9 : i; };
+  const subInfo = new Map();
+  for (const f of facts) { const o = subInfo.get(f.sub) || { tr: 9, n: 0 }; o.tr = Math.min(o.tr, trRank(f.tr)); o.n += f.apply || f.ent; subInfo.set(f.sub, o); }
+  const known = [...subInfo.entries()].sort((a, b) => a[1].tr - b[1].tr || b[1].n - a[1].n || a[0].localeCompare(b[0], 'ko')).map(e => e[0]);
+  // 범위 밖 세부전형도 뒤에 붙여 둠(다른 표에서 순서가 흔들리지 않게)
+  ORDER.sub = [...known, ...(ORDER.sub || []).filter(s => !subInfo.has(s))];
 }
 
 /* =========================================================
@@ -964,7 +1114,8 @@ const RATES = [
   { k: 'r_elig', label: '적격률', num: 'elig', den: 'apply' }, { k: 'r_p1', label: '1차 통과율(÷적격)', num: 'p1', den: 'elig' },
   { k: 'r_p2', label: '2차 통과율(÷1차)', num: 'p2', den: 'p1' }, { k: 'r_fin', label: '합격률(÷지원)', num: 'fin', den: 'apply' },
   { k: 'r_reg', label: '등록률(÷합격)', num: 'reg', den: 'fin' }, { k: 'r_ent', label: '입학률(÷합격)', num: 'ent', den: 'fin' },
-  { k: 'comp', label: '경쟁률(지원÷정원)', num: 'apply', den: 'quota', ratio: true }
+  { k: 'comp', label: '경쟁률(지원÷정원)', num: 'apply', den: 'quota', ratio: true },
+  { k: 'r_sel', label: '실질경쟁률(지원÷합격)', num: 'apply', den: 'fin', ratio: true }
 ];
 const MEAS = Object.fromEntries([...COUNTS, ...RATES].map(m => [m.k, m]));
 const QUOTA_DIMS = new Set(['y', 'cls', 'sc', 'unit']);
@@ -972,40 +1123,213 @@ const QUOTA_DIMS = new Set(['y', 'cls', 'sc', 'unit']);
 /* =========================================================
    피벗
    ========================================================= */
-const PV_DEFAULT = { rows: ['sc', '', ''], col: 'y', measures: ['apply', 'fin', 'ent', 'r_fin'], filters: {}, delta: true, sort: 'label', hideZero: true };
-function pvState() { return S.pivot || (S.pivot = JSON.parse(JSON.stringify(PV_DEFAULT))); }
+const PV_DEFAULT = { rows: ['sc'], cols: ['y'], fdims: [], measures: ['apply', 'fin', 'ent', 'r_fin'], filters: {}, delta: 'prev', show: 'raw', sort: 'label', top: 0, heat: false, hideZero: true, chart: { sel: 'leaf', axis: 'auto', picks: [] } };
+const PV_LIMIT = { rows: 4, cols: 2 };
+// 예전 형식(rows 3칸·col 하나·delta true/false)으로 저장된 보기도 읽음
+function pvMigrate(s) {
+  const st = Object.assign(JSON.parse(JSON.stringify(PV_DEFAULT)), JSON.parse(JSON.stringify(s || {})));
+  st.rows = (st.rows || []).filter(Boolean);
+  if (!Array.isArray(st.cols)) st.cols = s && s.col ? [s.col] : [];
+  delete st.col;
+  if (st.delta === true) st.delta = 'prev'; if (st.delta === false) st.delta = '';
+  st.fdims = (st.fdims || []).filter(d => DIM[d]);
+  for (const k of Object.keys(st.filters || {})) if (!st.fdims.includes(k) && !st.rows.includes(k) && !st.cols.includes(k)) st.fdims.push(k);
+  st.rows = st.rows.filter(d => DIM[d]); st.cols = st.cols.filter(d => DIM[d] && !st.rows.includes(d));
+  st.measures = (st.measures || []).filter(m => MEAS[m]);
+  st.chart = Object.assign({ sel: 'leaf', axis: 'auto', picks: [] }, st.chart || {});
+  return st;
+}
+function pvState() { return S.pivot || (S.pivot = pvMigrate(S.settings && S.settings.pivotLast)); }
+let pvSaveT = null;
+function pvChanged(keepPop) {
+  renderPivotBuilder(); renderPivot(keepPop);
+  clearTimeout(pvSaveT); pvSaveT = setTimeout(() => { S.settings.pivotLast = JSON.parse(JSON.stringify(pvState())); saveAll(['settings']); }, 600);
+}
+
+const DIM_GROUPS = [
+  ['시기', ['y', 't', 'r', 'yt', 'ytr']],
+  ['전형·정원', ['tr', 'sub', 'qin', 'cls', 'unit']],
+  ['소속', ['sc', 'mj', 'smj']],
+  ['지원자', ['dg', 'dg2', 'g', 'kf', 'nat', 'univ']]
+];
+const shortLabel = d => DIM[d].label.replace(/\(.*\)/, '');
+/* ---------- 분석 모음: 자주 보는 분석 틀 (년도·기간·시기·범위만 고르면 됨) ----------
+   st = 피벗 구성, ch = 도표 {type, m}, fix = 늘 붙는 필터, scope = 범위 기본값(사용자가 안 바꿨을 때) */
+const RP_CATS = ['총괄', '정원·충원', '스쿨·전공', '전형', '지원자 구성', '선발 품질'];
+const REPORTS = [
+  // 총괄
+  { id: 'overview', cat: '총괄', name: '연도별 선발 총괄', q: '해마다 몇 명이 지원해서 몇 명이 합격·입학했나? 정원구분별로 같이 봅니다.',
+    st: { rows: ['cls'], cols: ['y'], measures: ['apply', 'fin', 'reg', 'ent', 'r_fin', 'r_ent'] }, ch: { type: 'bar', m: 'apply' } },
+  { id: 'funnel', cat: '총괄', name: '선발 단계 깔때기', q: '지원 → 적격 → 1차(서류) → 2차(면접) → 최종합격 → 등록 → 입학, 단계마다 얼마나 남나?',
+    st: { rows: ['y'], cols: [], measures: ['apply', 'elig', 'p1', 'p2', 'fin', 'reg', 'ent', 'r_p1', 'r_p2', 'r_fin', 'r_ent'], delta: '' }, ch: { type: 'funnel' } },
+  { id: 'term', cat: '총괄', name: '시기·차수별 현황', q: '전기 1차·2차, 후기 1차·추가… 어느 차수에서 얼마나 뽑았나?',
+    st: { rows: ['t', 'r'], cols: ['y'], measures: ['apply', 'fin', 'ent'] }, ch: { type: 'bar', m: 'apply' } },
+  { id: 'samePeriod', cat: '총괄', name: '같은 시기 전년 대비', q: '올해 지금까지의 진행분을 작년 같은 시기와 맞대어 봅니다(진행 중인 해에 쓰기 좋음).',
+    st: { rows: ['tr'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'] }, ch: { type: 'bar', m: 'apply' }, force: { same: true, span: 2 } },
+  // 정원·충원
+  { id: 'termFunnel', cat: '총괄', name: '연도 × 차수 단계표', q: '해마다 전기 1차·2차, 후기 1차·2차의 지원 → 적격 → 서류 → 최종 → 예비 → 등록. 입학실 심사단계별 총괄표 형식.',
+    st: { rows: ['y', 't', 'r'], cols: [], measures: ['apply', 'elig', 'p1', 'fin', 'wait', 'reg', 'r_fin', 'r_reg'], delta: '' }, ch: { type: 'funnel' } },
+  { id: 'degreeTerm', cat: '총괄', name: '차수 × 학위과정', q: '차수별로 박사·통합·석사 지원·합격·예비가 어떻게 나뉘나? (중간 보고 형식)',
+    st: { rows: ['y', 't', 'r'], cols: ['dg'], measures: ['apply', 'fin', 'wait'], delta: '' }, ch: { type: 'stack', m: 'apply' } },
+  { id: 'comp', cat: '정원·충원', name: '정원 대비 경쟁률', q: '정원 배정처(스쿨·플래그십·전문석사)별 정원, 지원, 경쟁률, 입학 인원.',
+    st: { rows: ['unit'], cols: ['y'], measures: ['quota', 'apply', 'comp', 'ent'], sort: 'value', sortBy: 'comp' }, ch: { type: 'hbar', m: 'comp' }, scope: '일반' },
+  { id: 'compRank', cat: '정원·충원', name: '경쟁률 순위', q: '기준 년도 경쟁률이 높은 곳부터. 정원보다 지원이 적은 곳(1:1 미만)을 찾을 때.',
+    st: { rows: ['unit'], cols: [], measures: ['quota', 'apply', 'comp', 'fin', 'ent'], sort: 'value', sortBy: 'comp', heat: true }, ch: { type: 'hbar', m: 'comp' }, scope: '일반', force: { span: 1 } },
+  { id: 'fillUnit', cat: '정원·충원', name: '정원 대비 입학 (배정처별)', q: '정원 줄마다 입학 인원이 얼마나 찼나? 정확한 충원율(전환·재입학 포함)은 "정원 충원 현황" 탭에서 봅니다.',
+    st: { rows: ['unit'], cols: ['y'], measures: ['quota', 'ent', 'reg'], heat: true }, ch: { type: 'bar', m: 'ent' }, scope: '일반' },
+  // 스쿨·전공
+  { id: 'school', cat: '스쿨·전공', name: '스쿨별 선발 현황', q: '스쿨마다 지원·합격·입학과 합격률, 전년 대비 증감.',
+    st: { rows: ['sc'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'] }, ch: { type: 'hbar', m: 'apply' } },
+  { id: 'schoolTrackTrend', cat: '스쿨·전공', name: '스쿨별 일반·특별 추이', q: '스쿨마다 일반전형과 특별전형을 나눠 연도별 지원·합격·입학. (24~26 스쿨별 선발 결과 형식)',
+    st: { rows: ['sc'], cols: ['tr', 'y'], measures: ['apply', 'fin', 'ent'] }, ch: { type: 'hbar', m: 'apply' } },
+  { id: 'schoolDegree', cat: '스쿨·전공', name: '스쿨 × 학위과정', q: '스쿨마다 박사·통합·석사 지원과 최종합격 인원.',
+    st: { rows: ['sc'], cols: ['dg'], measures: ['apply', 'fin'], delta: '' }, ch: { type: 'stack', m: 'apply' }, force: { span: 1 } },
+  { id: 'schoolShare', cat: '스쿨·전공', name: '스쿨별 지원 비중', q: '전체 지원자 중 각 스쿨이 차지하는 비율(%)과 그 변화. 쏠림을 볼 때.',
+    st: { rows: ['sc'], cols: ['y'], measures: ['apply', 'ent'], show: 'pctCol', sort: 'value', heat: true }, ch: { type: 'stack100', m: 'apply' } },
+  { id: 'schoolTrack', cat: '스쿨·전공', name: '스쿨 × 전형', q: '스쿨마다 일반·특별(외국인 등)·계약학과 전형 지원과 입학이 어떻게 나뉘나?',
+    st: { rows: ['sc'], cols: ['tr'], measures: ['apply', 'ent'], heat: true, delta: '' }, ch: { type: 'stack', m: 'apply' }, force: { span: 1 } },
+  { id: 'major', cat: '스쿨·전공', name: '전공별 상세', q: '스쿨 안에서 전공마다 지원·입학. 소계가 함께 나옵니다.',
+    st: { rows: ['sc', 'mj'], cols: ['y'], measures: ['apply', 'ent'] }, ch: { type: 'hbar', m: 'apply' } },
+  { id: 'majorTop', cat: '스쿨·전공', name: '지원 많은 전공 30', q: '전공 단위로 지원이 몰리는 곳 상위 30.',
+    st: { rows: ['mj'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'], sort: 'value', top: 30 }, ch: { type: 'hbar', m: 'apply' } },
+  // 전형
+  { id: 'track', cat: '전형', name: '전형·세부전형별 현황', q: '일반·특별 전형과 세부전형(외국인, LPEM, 장학 전형 등)별 지원·합격·입학.',
+    st: { rows: ['tr', 'sub'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'] }, ch: { type: 'hbar', m: 'apply' } },
+  { id: 'trackStage', cat: '전형', name: '전형별 단계 통과율', q: '전형마다 서류·면접·최종 통과율과 합격 후 입학률을 나란히.',
+    st: { rows: ['tr', 'sub'], cols: [], measures: ['apply', 'elig', 'p1', 'p2', 'fin', 'ent', 'r_elig', 'r_p1', 'r_p2', 'r_fin', 'r_ent'], delta: '' }, ch: { type: 'funnel' }, force: { span: 1 } },
+  { id: 'realComp', cat: '전형', name: '실질 경쟁률 (지원÷합격)', q: '전형별로 스쿨마다 지원·1차·2차 합격과 "N : 1" 실질 경쟁률, 경쟁률 높은 순.',
+    st: { rows: ['tr', 'sc'], cols: [], measures: ['apply', 'p1', 'p2', 'fin', 'r_sel', 'r_p2', 'r_reg'], sort: 'value', sortBy: 'r_sel', delta: '' }, ch: { type: 'hbar', m: 'r_sel' }, force: { span: 1 } },
+  { id: 'trackDegree', cat: '전형', name: '세부전형 × 학위과정', q: '세부전형마다 박사·통합·석사 최종합격과 전년 대비 증감(정원외 포함).',
+    st: { rows: ['tr', 'sub'], cols: ['y', 'dg'], measures: ['fin'] }, ch: { type: 'stack', m: 'fin' }, force: { span: 2 } },
+  { id: 'quotaInOut', cat: '전형', name: '정원 내·외 구분', q: '정원 내(일반·외국인)와 정원외(장학·재외국민·LPEM 등)로 나누어 봅니다.',
+    st: { rows: ['qin', 'cls'], cols: ['y'], measures: ['apply', 'fin', 'ent'] }, ch: { type: 'stack', m: 'ent' } },
+  // 지원자 구성
+  { id: 'degree', cat: '지원자 구성', name: '학위과정 구성', q: '석사·박사·통합 과정 비율이 어떻게 바뀌나?',
+    st: { rows: ['dg'], cols: ['y'], measures: ['apply', 'ent'], show: 'pctCol' }, ch: { type: 'stack100', m: 'apply' } },
+  { id: 'stageShare', cat: '지원자 구성', name: '단계별 구성비 (학위)', q: '지원 → 적격 → 서류 → 최종 → 등록 단계마다 박사·통합·석사가 차지하는 비율. 어느 단계에서 비중이 달라지나?',
+    st: { rows: ['y', 'dg'], cols: [], measures: ['apply', 'elig', 'p1', 'fin', 'reg'], show: 'pctParent', delta: '' }, ch: { type: 'bar', m: 'apply' } },
+  { id: 'gender', cat: '지원자 구성', name: '성별 구성', q: '지원·입학의 성비와 그 변화.',
+    st: { rows: ['g'], cols: ['y'], measures: ['apply', 'fin', 'ent'], show: 'pctCol' }, ch: { type: 'stack100', m: 'apply' } },
+  { id: 'foreign', cat: '지원자 구성', name: '내·외국인 비중', q: '내국인과 외국인 지원·입학 비중.',
+    st: { rows: ['kf'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'] }, ch: { type: 'stack', m: 'apply' } },
+  { id: 'nation', cat: '지원자 구성', name: '국적 상위 20 (외국인)', q: '외국인 지원자가 어느 나라에서 오나? 합격률·입학까지.',
+    st: { rows: ['nat'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'], sort: 'value', top: 20 }, ch: { type: 'hbar', m: 'apply' }, fix: { kf: ['외국인'] } },
+  { id: 'univ', cat: '지원자 구성', name: '출신대학 상위 30', q: '지원자를 많이 보내는 대학과 그 대학 출신의 합격·입학.',
+    st: { rows: ['univ'], cols: ['y'], measures: ['apply', 'fin', 'ent', 'r_fin'], sort: 'value', top: 30 }, ch: { type: 'hbar', m: 'apply' } },
+  // 선발 품질
+  { id: 'yield', cat: '선발 품질', name: '합격 후 입학률 (수율)', q: '합격자 중 실제 등록·입학한 비율. 낮으면 합격 후 이탈이 많다는 뜻.',
+    st: { rows: ['sc'], cols: ['y'], measures: ['fin', 'reg', 'ent', 'r_reg', 'r_ent'], sort: 'value', sortBy: 'fin', heat: true }, ch: { type: 'hbar', m: 'r_ent' } },
+  { id: 'selectivity', cat: '선발 품질', name: '스쿨별 선발 엄격도', q: '서류·면접·최종 통과율. 너무 높으면 변별력, 너무 낮으면 지원자 풀을 점검할 신호.',
+    st: { rows: ['sc'], cols: [], measures: ['apply', 'fin', 'r_elig', 'r_p1', 'r_p2', 'r_fin'], sort: 'value', sortBy: 'r_fin', heat: true, delta: '' }, ch: { type: 'hbar', m: 'r_fin' }, force: { span: 1 } },
+  { id: 'univYield', cat: '선발 품질', name: '출신대학별 합격·입학률', q: '지원 상위 30개 대학 출신의 합격률과 합격 후 입학률.',
+    st: { rows: ['univ'], cols: [], measures: ['apply', 'fin', 'ent', 'r_fin', 'r_ent'], sort: 'value', top: 30, heat: true, delta: '' }, ch: { type: 'hbar', m: 'r_fin' } }
+];
+const RP_DEFAULT = { id: 'overview', year: null, span: 3, term: '', same: false, scope: null };
+function rpState() { return S.settings.rp || (S.settings.rp = JSON.parse(JSON.stringify(RP_DEFAULT))); }
+function rpYears() { return [...new Set(FACTS.map(f => f.y))].sort((a, b) => a - b); }
+function renderReports() {
+  const rp = rpState(), ys = rpYears();
+  const ysel = $('#rpYear'); ysel.innerHTML = ys.slice().reverse().map(y => `<option>${y}</option>`).join('');
+  if (!rp.year || !ys.includes(rp.year)) rp.year = ys[ys.length - 1] || null;
+  ysel.value = rp.year;
+  $('#rpSpan').value = String(rp.span); $('#rpTerm').value = rp.term; $('#rpSame').checked = rp.same;
+  const R = REPORTS.find(r => r.id === rp.id);
+  $('#rpScope').value = rp.scope != null ? rp.scope : (R && R.scope) || '';
+  const box = $('#rpList'); box.innerHTML = '';
+  const use = S.settings.rpUse || (S.settings.rpUse = {});
+  const chip = r => h('span', { class: 'chip' + (r.id === rp.id && !rp.custom ? ' on' : ''), title: r.q, onclick: () => {
+    rp.id = r.id; rp.scope = null; rp.custom = false; if (r.force) Object.assign(rp, r.force);
+    use[r.id] = (use[r.id] || 0) + 1; renderReports(); rpApply(); } }, r.name);
+  // 자주 본 분석: 3번 이상 연 것 중 많이 연 순 6개
+  const fav = REPORTS.filter(r => (use[r.id] || 0) >= 3).sort((a, b) => use[b.id] - use[a.id]).slice(0, 6);
+  if (fav.length) box.append(h('div', { class: 'rpcat fav' }, h('div', { class: 'cn' }, '★ 자주 본 분석'), h('div', { class: 'chips' }, fav.map(chip))));
+  for (const c of RP_CATS) box.append(h('div', { class: 'rpcat' }, h('div', { class: 'cn' }, c), h('div', { class: 'chips' }, REPORTS.filter(r => r.cat === c).map(chip))));
+}
+let RP_APPLIED = null;
+function rpApply() {
+  const rp = rpState(); const R = REPORTS.find(r => r.id === rp.id); if (!R || !FACTS.length) return;
+  const ys = rpYears(), Y = rp.year || ys[ys.length - 1];
+  const yrs = ys.filter(y => y <= Y && (rp.span > 0 ? y > Y - rp.span : true));
+  const filters = {}, fdims = [];
+  const set = (k, v) => { filters[k] = v.map(String); if (!fdims.includes(k)) fdims.push(k); };
+  set('y', yrs);
+  if (rp.term) set('t', [rp.term]);
+  if (rp.same) {
+    const base = FACTS.filter(f => f.y === Y && (!rp.term || f.t === rp.term));
+    if (!rp.term) set('t', [...new Set(base.map(f => f.t))]);
+    set('ytr', [...new Set(FACTS.filter(f => yrs.includes(f.y) && base.some(b => b.t === f.t && b.r === f.r)).map(f => f.ytr))]);
+  }
+  const scope = rp.scope != null ? rp.scope : (R.scope || '');
+  if (scope === 'in') set('cls', ['일반', '외국인']);
+  else if (scope.startsWith('tr:')) set('tr', [scope.slice(3)]);
+  else if (scope) set('cls', [scope]);
+  for (const [k, v] of Object.entries(R.fix || {})) set(k, v);
+  // 같은 분석에서 년도·범위만 바꾼 경우: 도표 설정(넣을 것·가로축·모양·수치)은 그대로 둠
+  const same = (RP_APPLIED || S.settings.rpApplied) === rp.id && S.pivot && S.pivot.chart;
+  const keepChart = same ? S.pivot.chart : null;
+  // 같은 분석이면 표에서 직접 건 거르기(예: 특별전형만 보기)도 유지. 년도·시기·범위 거르기는 위 선택으로 새로 정함
+  const managed = Object.keys(filters), prevManaged = (same && S.pivot._managed) || [];
+  if (same) for (const [k, v] of Object.entries(S.pivot.filters || {})) if (!(k in filters) && !prevManaged.includes(k) && v && v.length) set(k, v);
+  S.pivot = pvMigrate(Object.assign({}, R.st, { filters, fdims }, keepChart ? { chart: keepChart } : {}));
+  S.pivot._managed = managed;
+  if (!same && R.ch) { S.pivot.chart.type = R.ch.type; S.pivot.chart.m = R.ch.m || null; }
+  rp.custom = false;
+  initPivotControls(); pvChanged();
+  RP_APPLIED = S.settings.rpApplied = rp.id;
+  saveAll(['settings']);
+}
+function rpTitle() {
+  const rp = rpState(); const R = REPORTS.find(r => r.id === rp.id);
+  if (!R || rp.custom || $('#tab-pivot').classList.contains('custom')) { $('#pvTitle').textContent = '결과'; $('#rpDesc').innerHTML = ''; return; }
+  const ys = rpYears(), Y = rp.year || ys[ys.length - 1];
+  const span = rp.span === 1 ? `${Y}` : rp.span > 0 ? `${Math.max(ys[0], Y - rp.span + 1)}~${Y}` : `${ys[0]}~${Y}`;
+  const sc = { '': '전체', in: '정원내', 일반: '일반 정원', 외국인: '외국인 정원', 정원외: '정원외', 'tr:일반전형': '일반전형만', 'tr:특별전형': '특별전형만' }[rp.scope != null ? rp.scope : (R.scope || '')];
+  $('#pvTitle').textContent = R.name;
+  $('#rpDesc').innerHTML = `<div class="q"><b>무엇을 보나</b> ${esc(R.q)}<br><span class="muted">${span}학년도 · ${rp.term || '전기+후기'}${rp.same ? ` · ${Y} 진행분까지만` : ''} · ${sc}</span></div>`;
+}
 
 function initPivotControls() {
-  const opts = (withNone) => (withNone ? '<option value="">(없음)</option>' : '') + DIMS.map(d => `<option value="${d.k}">${d.label}</option>`).join('');
-  $('#pvRow1').innerHTML = opts(false); $('#pvRow2').innerHTML = opts(true); $('#pvRow3').innerHTML = opts(true); $('#pvCol').innerHTML = opts(true);
-  $('#pvMeasures').innerHTML = [...COUNTS, ...RATES].map(m => `<label><input type="checkbox" value="${m.k}">${m.label}</label>`).join('');
   const st = pvState();
-  ['pvRow1', 'pvRow2', 'pvRow3'].forEach((id, i) => { $('#' + id).value = st.rows[i] || ''; $('#' + id).onchange = e => { st.rows[i] = e.target.value; renderPivot(); }; });
-  $('#pvCol').value = st.col; $('#pvCol').onchange = e => { st.col = e.target.value; renderPivot(); };
-  $('#pvDelta').checked = st.delta; $('#pvDelta').onchange = e => { st.delta = e.target.checked; renderPivot(); };
-  $('#pvSort').value = st.sort; $('#pvSort').onchange = e => { st.sort = e.target.value; renderPivot(); };
-  $('#pvHideZero').checked = st.hideZero; $('#pvHideZero').onchange = e => { st.hideZero = e.target.checked; renderPivot(); };
-  $$('#pvMeasures input').forEach(cb => {
-    cb.checked = st.measures.includes(cb.value);
-    cb.onchange = () => { st.measures = $$('#pvMeasures input').filter(c => c.checked).map(c => c.value); renderPivot(); };
-  });
-  $('#pvClearFilters').onclick = () => { st.filters = {}; renderPivot(); };
+  const bindSel = (id, key, conv = v => v) => { const el = $('#' + id); el.value = String(st[key]); el.onchange = e => { st[key] = conv(e.target.value); pvChanged(); }; };
+  bindSel('pvShow', 'show'); bindSel('pvDelta', 'delta'); bindSel('pvSort', 'sort'); bindSel('pvTop', 'top', Number);
+  $('#pvHeat').checked = st.heat; $('#pvHeat').onchange = e => { st.heat = e.target.checked; pvChanged(); };
+  $('#pvHideZero').checked = st.hideZero; $('#pvHideZero').onchange = e => { st.hideZero = e.target.checked; pvChanged(); };
+  $('#pvSwap').onclick = () => { const r = st.rows; st.rows = st.cols.length ? st.cols.slice() : r.slice(0, 1); st.cols = st.cols.length ? r.slice(0, PV_LIMIT.cols) : r.slice(1, 1 + PV_LIMIT.cols); if (!st.rows.length) st.rows = ['y']; pvChanged(); };
+  $('#pvReset').onclick = () => { S.pivot = pvMigrate(null); initPivotControls(); pvChanged(); };
+  $('#pvClearFilters').onclick = () => { st.filters = {}; pvChanged(); };
+  $('#pvFieldSearch').oninput = () => renderPivotBuilder();
+  renderPivotBuilder();
+  // 도표에 넣을 것·가로축
+  $('#chSel').value = st.chart.sel; $('#chAxis').value = st.chart.axis;
+  if (st.chart.type) $('#chType').value = st.chart.type;
+  $('#chSel').onchange = e => { st.chart.sel = e.target.value; pvChanged(); if (st.chart.sel === 'pick') openChartPick(); };
+  $('#chAxis').onchange = e => { st.chart.axis = e.target.value; pvChanged(); };
+  $('#chPick').onclick = () => openChartPick();
+  $('#pvSortBy').onchange = e => { st.sortBy = e.target.value; if (st.sort === 'label') { st.sort = 'value'; $('#pvSort').value = 'value'; } pvChanged(); };
+  $('#pvModeBtn').onclick = () => { const on = $('#tab-pivot').classList.toggle('custom'); S.settings.pvCustom = on; saveAll(['settings']); if (on) renderPivotBuilder(); };
+  $('#tab-pivot').classList.toggle('custom', !!S.settings.pvCustom);
   $('#pvPresetSave').onclick = async () => {
     const name = $('#pvPresetName').value.trim(); if (!name) { alert('보기 이름을 입력하세요'); return; }
     S.presets = S.presets.filter(p => p.name !== name);
     S.presets.push({ name, state: JSON.parse(JSON.stringify(st)) }); $('#pvPresetName').value = '';
     await saveAll(['presets']); renderPresets();
   };
+  if (initPivotControls.bound) return; initPivotControls.bound = true;
+  const rpBind = (id, key, conv) => $('#' + id).onchange = e => { const rp = rpState(); rp[key] = conv(e.target); rpApply(); };
+  rpBind('rpYear', 'year', t => Number(t.value)); rpBind('rpSpan', 'span', t => Number(t.value));
+  rpBind('rpTerm', 'term', t => t.value); rpBind('rpSame', 'same', t => t.checked); rpBind('rpScope', 'scope', t => t.value);
   $('#pvCopy').onclick = () => copyTable($('#pvTable'));
   $('#pvXlsx').onclick = () => tableToXlsx($('#pvTable'), '피벗분석');
-  ['chMeasure', 'chType', 'chTop'].forEach(id => $('#' + id).onchange = () => renderPivotChart());
-  $('#chPng').onclick = () => { if (charts.pv && canDownload()) { charts.pv.canvas.toBlob(b => b && saveBlob('피벗도표.png', b), 'image/png'); } };
+  $('#chType').onchange = e => { pvState().chart.type = e.target.value; pvChanged(true); };
+  $('#chMeasure').onchange = e => { pvState().chart.m = e.target.value; pvChanged(true); };
+  $('#chTop').onchange = () => renderPivotChart();
+  $('#chPng').onclick = () => { if (charts.pv && canDownload()) { const a = h('a', { href: charts.pv.toBase64Image('image/png', 1), download: '피벗도표.png' }); a.click(); } };
 }
 function renderPresets() {
   const box = $('#pvPresets'); box.innerHTML = '';
   if (!S.presets.length) { box.append(h('div', { class: 'muted small' }, '저장한 보기가 없습니다.')); return; }
   for (const p of S.presets) box.append(h('div', { class: 'row', style: 'justify-content:space-between' },
-    h('button', { class: 'b', style: 'flex:1;justify-content:flex-start', onclick: () => { S.pivot = JSON.parse(JSON.stringify(p.state)); initPivotControls(); renderPivot(); } }, p.name),
+    h('button', { class: 'b', style: 'flex:1;justify-content:flex-start', onclick: () => { S.pivot = pvMigrate(p.state); initPivotControls(); pvChanged(); } }, p.name),
     h('button', { class: 'x', title: '삭제', onclick: async () => { S.presets = S.presets.filter(x => x !== p); await saveAll(['presets']); renderPresets(); } }, '✕')));
 }
 
@@ -1015,18 +1339,142 @@ function filterFacts(filters, exceptDim) {
   const sets = fs.map(([k, v]) => [k, new Set(v)]);
   return FACTS.filter(f => sets.every(([k, s]) => s.has(String(f[k]))));
 }
-function renderFilterChips() {
-  const st = pvState(), box = $('#pvFilters'); box.innerHTML = '';
-  for (const d of DIMS) {
-    const sel = st.filters[d.k];
-    const on = sel && sel.length;
-    box.append(h('span', { class: 'chip' + (on ? ' on' : ''), onclick: e => openFilterPop(d.k, e.currentTarget) },
-      d.label.replace(/\(.*\)/, '') + (on ? ` (${sel.length})` : '')));
+/* ---------- 피벗 구성판: 항목 목록 + 필터·열·행·값 칸 ---------- */
+function zoneList(st, z) { return z === 'rows' ? st.rows : z === 'cols' ? st.cols : z === 'filters' ? st.fdims : st.measures; }
+function placeItem(item, zone, idx) {
+  const st = pvState();
+  if ((zone === 'vals') !== (item.type === 'meas')) return false;
+  if (item.type === 'meas') {
+    const l = st.measures; const from = l.indexOf(item.k);
+    if (from >= 0) { l.splice(from, 1); if (idx > from) idx--; }
+    l.splice(idx == null ? l.length : Math.min(idx, l.length), 0, item.k); return true;
   }
+  // 차원: 한 곳에만 있도록 다른 칸에서 빼고 넣음 (필터 값은 유지)
+  for (const z of ['rows', 'cols', 'filters']) { const l = zoneList(st, z); const i = l.indexOf(item.k); if (i >= 0) { l.splice(i, 1); if (z === zone && idx > i) idx--; } }
+  const l = zoneList(st, zone);
+  if (zone !== 'filters' && l.length >= PV_LIMIT[zone]) { toast(`${zone === 'rows' ? '행' : '열'}에는 ${PV_LIMIT[zone]}개까지 넣을 수 있습니다.`); l.pop(); }
+  l.splice(idx == null ? l.length : Math.min(idx, l.length), 0, item.k);
+  if (zone === 'filters') setTimeout(() => { const el = $(`.zone[data-zone=filters] .fld[data-k="${item.k}"]`); if (el) openFilterPop(item.k, el); }, 0);
+  return true;
+}
+function removeItem(item) {
+  const st = pvState();
+  if (item.type === 'meas') { st.measures = st.measures.filter(m => m !== item.k); return; }
+  for (const z of ['rows', 'cols', 'filters']) { const l = zoneList(st, z); const i = l.indexOf(item.k); if (i >= 0) l.splice(i, 1); }
+  if (item.from === 'filters') delete st.filters[item.k];
+}
+function renderPivotBuilder() {
+  const st = pvState();
+  const used = new Map(); st.rows.forEach(d => used.set(d, '행')); st.cols.forEach(d => used.set(d, '열')); st.fdims.forEach(d => used.set(d, '필터'));
+  const q = ($('#pvFieldSearch').value || '').trim();
+  const box = $('#pvFields'); box.innerHTML = '';
+  for (const [g, ks] of DIM_GROUPS) {
+    const items = ks.filter(k => DIM[k] && (!q || DIM[k].label.includes(q)));
+    if (!items.length) continue;
+    const gb = h('div', { class: 'fgroup' }, h('div', { class: 'gt' }, g));
+    for (const k of items) {
+      const nf = (st.filters[k] || []).length;
+      gb.append(h('span', { class: 'fld' + (used.has(k) ? ' used' : ''), 'data-k': k, title: DIM[k].label + (used.has(k) ? ` — 지금 ${used.get(k)}에 있음` : '') },
+        shortLabel(k), used.has(k) ? h('span', { class: 'cnt' }, used.get(k)) : '', nf ? h('span', { class: 'cnt' }, '거름 ' + nf) : ''));
+      dragify(gb.lastChild, { type: 'dim', k, from: 'list' }, e => fieldMenu(k, e));
+    }
+    box.append(gb);
+  }
+  const mb = $('#pvMeasList'); mb.innerHTML = '';
+  for (const m of [...COUNTS, ...RATES]) {
+    const on = st.measures.includes(m.k);
+    const el = h('span', { class: 'fld meas' + (on ? ' on' : ''), title: m.label }, m.label);
+    dragify(el, { type: 'meas', k: m.k, from: 'list' }, () => { on ? removeItem({ type: 'meas', k: m.k }) : placeItem({ type: 'meas', k: m.k }, 'vals'); pvChanged(); });
+    mb.append(el);
+  }
+  for (const z of ['filters', 'cols', 'rows', 'vals']) {
+    const zc = $(`.zone[data-zone=${z}] .zc`); zc.innerHTML = '';
+    for (const k of zoneList(st, z)) {
+      const isM = z === 'vals';
+      const nf = !isM ? (st.filters[k] || []).length : 0;
+      const el = h('span', { class: 'fld', 'data-k': k, title: isM ? MEAS[k].label : DIM[k].label + ' — 눌러서 값 고르기(필터)' },
+        isM ? MEAS[k].label : shortLabel(k), nf ? h('span', { class: 'cnt' }, nf + '개') : '',
+        h('button', { class: 'rm', title: '빼기', onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); removeItem({ type: isM ? 'meas' : 'dim', k, from: z }); pvChanged(); } }, '✕'));
+      dragify(el, { type: isM ? 'meas' : 'dim', k, from: z }, () => { if (!isM) openFilterPop(k, el); });
+      zc.append(el);
+    }
+  }
+}
+// 항목을 눌렀을 때: 어디에 넣을지 고르는 작은 메뉴 (아이패드에서 끌기 어려울 때도 사용)
+let menuEl = null;
+function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+function fieldMenu(k, anchorEl) {
+  closeMenu(); closePop();
+  const st = pvState();
+  const go = z => { closeMenu(); placeItem({ type: 'dim', k }, z); pvChanged(); };
+  const inZ = st.rows.includes(k) ? 'rows' : st.cols.includes(k) ? 'cols' : st.fdims.includes(k) ? 'filters' : '';
+  menuEl = h('div', { class: 'menu' },
+    h('div', { class: 'muted small', style: 'padding:4px 10px' }, DIM[k].label),
+    inZ !== 'rows' ? h('button', { onclick: () => go('rows') }, '행에 넣기') : '',
+    inZ !== 'cols' ? h('button', { onclick: () => go('cols') }, '열에 넣기 (비교 기준)') : '',
+    h('button', { onclick: () => { closeMenu(); if (!inZ) { placeItem({ type: 'dim', k }, 'filters'); pvChanged(true); } else openFilterPop(k, anchorEl); } }, '값 골라 거르기 (필터)'),
+    inZ ? h('button', { onclick: () => { closeMenu(); removeItem({ type: 'dim', k, from: inZ }); pvChanged(); } }, '빼기') : '');
+  document.body.append(menuEl);
+  const r = anchorEl.getBoundingClientRect();
+  menuEl.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - 180) + 'px';
+  menuEl.style.top = (r.bottom + scrollY + 4) + 'px';
+}
+// 끌어놓기: 마우스·손가락 모두 (손가락은 살짝 길게 눌렀다가 끌기)
+function dragify(el, item, onTap) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const touch = e.pointerType === 'touch';
+    const sx = e.clientX, sy = e.clientY; let drag = null, holdT = null, moved = false, lx = sx, ly = sy;
+    const blockScroll = ev => { if (drag) ev.preventDefault(); };
+    const start = () => {
+      closePop(); closeMenu();
+      const r = el.getBoundingClientRect();
+      const gh = el.cloneNode(true); gh.classList.add('ghost'); gh.style.width = r.width + 'px';
+      document.body.append(gh); drag = { gh, dx: sx - r.left, dy: sy - r.top };
+      document.addEventListener('touchmove', blockScroll, { passive: false });
+      if (touch && navigator.vibrate) try { navigator.vibrate(10); } catch (err) {}
+      move(lx, ly);
+    };
+    const target = (x, y) => {
+      const z = document.elementFromPoint(x, y)?.closest('.zone'); if (!z) return null;
+      const zone = z.dataset.zone; if ((zone === 'vals') !== (item.type === 'meas')) return { z, zone, bad: true };
+      const chips = [...z.querySelectorAll('.zc .fld')]; let idx = chips.length;
+      for (let i = 0; i < chips.length; i++) { const r = chips[i].getBoundingClientRect(); if (y < r.bottom && (y < r.top || x < r.left + r.width / 2)) { idx = i; break; } }
+      return { z, zone, idx, chips };
+    };
+    const clearMarks = () => { $$('.zone.over').forEach(z => z.classList.remove('over')); $$('.ins').forEach(x => x.remove()); };
+    const move = (x, y) => {
+      drag.gh.style.left = (x - drag.dx) + 'px'; drag.gh.style.top = (y - drag.dy) + 'px';
+      clearMarks(); const t = target(x, y); if (!t || t.bad) return;
+      t.z.classList.add('over');
+      const ins = h('span', { class: 'ins' }); const zc = t.z.querySelector('.zc');
+      t.idx < t.chips.length ? zc.insertBefore(ins, t.chips[t.idx]) : zc.append(ins);
+    };
+    const onMove = ev => {
+      lx = ev.clientX; ly = ev.clientY;
+      if (!drag) {
+        if (Math.hypot(lx - sx, ly - sy) > 6) { moved = true; if (touch) { clearTimeout(holdT); cleanup(); return; } start(); }
+        return;
+      }
+      move(lx, ly);
+    };
+    const cleanup = () => { clearTimeout(holdT); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onCancel); document.removeEventListener('touchmove', blockScroll); };
+    const onCancel = () => { cleanup(); if (drag) { drag.gh.remove(); clearMarks(); } };
+    const onUp = ev => {
+      cleanup();
+      if (!drag) { if (!moved && onTap) onTap(el); return; }
+      const t = target(ev.clientX, ev.clientY); drag.gh.remove(); clearMarks();
+      if (t && !t.bad) { if (placeItem(item, t.zone, t.idx)) pvChanged(); }
+      else if (!t && item.from !== 'list') { removeItem(item); pvChanged(); }
+    };
+    if (touch) holdT = setTimeout(start, 280);
+    document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onCancel);
+  });
 }
 let popEl = null;
 function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
-document.addEventListener('pointerdown', e => { if (popEl && !popEl.contains(e.target) && !e.target.classList.contains('chip')) closePop(); });
+document.addEventListener('mousedown', e => { if (popEl && !popEl.contains(e.target) && !e.target.classList.contains('chip')) closePop(); });
 function openFilterPop(dim, anchor) {
   closePop();
   const st = pvState();
@@ -1044,7 +1492,7 @@ function openFilterPop(dim, anchor) {
       list.append(h('label', null, cb, h('span', null, v || '(빈칸)'), h('span', { class: 'cnt' }, fmtN(cnt.get(v)))));
     }
   };
-  const apply = () => { st.filters[dim] = [...cur]; if (!cur.size) delete st.filters[dim]; renderPivot(true); };
+  const apply = () => { st.filters[dim] = [...cur]; if (!cur.size) delete st.filters[dim]; pvChanged(true); };
   const search = h('input', { type: 'text', placeholder: '검색', style: 'width:100%', oninput: e => draw(e.target.value) });
   popEl = h('div', { class: 'pop' },
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, DIM[dim].label),
@@ -1104,113 +1552,233 @@ function deltaHtml(m, cur, prev) {
 }
 
 let PV_LAST = null;
+const PV_SEP = '\u0001';
 function renderPivot(keepPop) {
   if (!keepPop) closePop();
-  renderFilterChips();
+  closeMenu();
   const st = pvState();
-  const rows = st.rows.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
-  const col = st.col && !rows.includes(st.col) ? st.col : '';
+  const rows = st.rows.filter((v, i, a) => DIM[v] && a.indexOf(v) === i);
+  const cols = st.cols.filter(d => DIM[d] && !rows.includes(d));
   const ms = st.measures.length ? st.measures : ['apply'];
   const data = filterFacts(st.filters);
-  const quotaOK = [...rows, col].filter(Boolean).every(d => QUOTA_DIMS.has(d));
+  if ([...rows, ...cols].includes('sub')) setSubOrder(data);
+  const quotaOK = [...rows, ...cols].every(d => QUOTA_DIMS.has(d));
   const tbl = $('#pvTable'); tbl.innerHTML = '';
   const note = $('#pvNote'); note.innerHTML = '';
-  if (!FACTS.length) { tbl.innerHTML = '<tr><td class="muted" style="padding:20px">데이터 관리 탭에서 지원자 로데이터를 먼저 올려주세요.</td></tr>'; $('#pvInfo').textContent = ''; return; }
+  if (!FACTS.length) { tbl.innerHTML = '<tr><td class="muted" style="padding:20px">데이터 관리 탭에서 지원자 로데이터를 먼저 올려주세요.</td></tr>'; $('#pvInfo').textContent = ''; PV_LAST = null; return; }
   const needQuota = ms.some(m => m === 'quota' || m === 'comp');
-  if (needQuota && !quotaOK) note.append(h('div', { class: 'warn' }, '정원·경쟁률은 행/열이 년도·정원구분·스쿨·정원단위로만 구성될 때 계산됩니다(정원은 연 단위·정원단위별로만 있음).'));
-  if (needQuota && quotaOK && [...rows, col].includes('sc')) note.append(h('div', { class: 'warn' }, '"스쿨" 기준 정원에는 플래그십·전문석사 정원이 빠집니다. 정원과 비교할 때는 "정원단위(플래그십 반영)"를 쓰는 것이 정확합니다.'));
-  if (Object.values(FACTS.rosterStats || {}).some(s => s.none)) {
-    if (ms.includes('ent') && rows.some(d => ['r', 'ytr', 'tr', 'g', 'univ', 'smj'].includes(d)))
-      note.append(h('div', { class: 'warn' }, '명단에만 있고 지원자와 대조되지 않은 입학생은 차수 "(명단)", 성별 "(미상)" 등으로 표시됩니다.'));
-  }
+  if (needQuota && !quotaOK) note.append(h('div', { class: 'warn' }, '정원·경쟁률은 행·열에 년도·정원구분·스쿨·정원 배정처만 있을 때 계산됩니다(정원은 연 단위·배정처별로만 있음).'));
+  if (needQuota && quotaOK && [...rows, ...cols].includes('sc')) note.append(h('div', { class: 'warn' }, '"스쿨" 기준 정원에는 플래그십·전문석사 정원이 빠집니다. 정원과 비교할 때는 "정원 배정처"를 쓰는 것이 정확합니다.'));
+  if (Object.values(FACTS.rosterStats || {}).some(s => s.none) && ms.includes('ent') && rows.some(d => ['r', 'ytr', 'tr', 'g', 'univ', 'smj'].includes(d)))
+    note.append(h('div', { class: 'warn' }, '명단에만 있고 지원자와 대조되지 않은 입학생은 차수 "(명단)", 성별 "(미상)" 등으로 표시됩니다.'));
 
-  const colVals = col ? [...new Set(data.map(f => String(f[col])))].sort((a, b) => cmpVal(col, a, b)) : [''];
-  const groups = new Map(); // rowKey -> {vals:[], cells: Map(colVal->agg), total: agg}
-  const colTotals = new Map(colVals.map(c => [c, newAgg()])); const grand = newAgg();
+  // ---- 묶기: 행 항목 순서대로 나무 구조, 각 마디에 열별 합계 ----
+  const mkNode = (vals, lvl, parent) => ({ vals, lvl, parent, cells: new Map(), total: newAgg(), kids: new Map() });
+  const addTo = (n, ck, f) => { let c = n.cells.get(ck); if (!c) { c = newAgg(); n.cells.set(ck, c); } addAgg(c, f); addAgg(n.total, f); };
+  const root = mkNode([], 0); const colSet = new Set();
   for (const f of data) {
-    const rv = rows.map(d => String(f[d]));
-    const rk = rv.join('\u0001');
-    let g = groups.get(rk); if (!g) { g = { vals: rv, cells: new Map(), total: newAgg() }; groups.set(rk, g); }
-    const cv = col ? String(f[col]) : '';
-    let c = g.cells.get(cv); if (!c) { c = newAgg(); g.cells.set(cv, c); }
-    addAgg(c, f); addAgg(g.total, f); addAgg(colTotals.get(cv), f); addAgg(grand, f);
-  }
-  const attachQuota = (agg, keyVals) => { if (needQuota && quotaOK) agg.quota = quotaFor(keyVals, st.filters); };
-  // 행 목록 정렬
-  let glist = [...groups.values()];
-  if (st.hideZero) glist = glist.filter(g => g.total.apply || g.total.ent);
-  const sortM = ms.find(m => COUNTS.find(c => c.k === m && m !== 'quota')) || 'apply';
-  // 1단계 소계
-  const lvl1 = new Map();
-  for (const g of glist) { const k = g.vals[0]; let a = lvl1.get(k); if (!a) { a = { total: newAgg(), cells: new Map() }; lvl1.set(k, a); } addAgg(a.total, g.total); for (const [cv, c] of g.cells) { let x = a.cells.get(cv); if (!x) { x = newAgg(); a.cells.set(cv, x); } addAgg(x, c); } }
-  glist.sort((A, B) => {
+    const ck = cols.map(d => String(f[d])).join(PV_SEP); colSet.add(ck);
+    let n = root; addTo(n, ck, f);
     for (let i = 0; i < rows.length; i++) {
-      if (A.vals[i] === B.vals[i]) continue;
-      if (st.sort === 'value') {
-        const va = i === 0 ? lvl1.get(A.vals[0]).total[sortM] : A.total[sortM], vb = i === 0 ? lvl1.get(B.vals[0]).total[sortM] : B.total[sortM];
-        if (i === 0 && va !== vb) return vb - va;
-        if (i > 0 && i === rows.length - 1 && va !== vb) return vb - va;
-      }
-      return cmpVal(rows[i], A.vals[i], B.vals[i]);
+      const v = String(f[rows[i]]); let k = n.kids.get(v);
+      if (!k) { k = mkNode([...n.vals, v], i + 1, n); n.kids.set(v, k); }
+      n = k; addTo(n, ck, f);
     }
-    return 0;
+  }
+  const colVals = cols.length ? [...colSet].sort((a, b) => { const A = a.split(PV_SEP), B = b.split(PV_SEP); for (let i = 0; i < cols.length; i++) if (A[i] !== B[i]) return cmpVal(cols[i], A[i], B[i]); return 0; }) : [''];
+  // 0인 행 숨기기
+  const prune = n => { if (n.lvl === rows.length) return !!(n.total.apply || n.total.ent); for (const [k, c] of n.kids) if (!prune(c)) n.kids.delete(k); return n.kids.size > 0; };
+  if (st.hideZero && rows.length) prune(root);
+
+  // ---- 값 계산 (정원 붙이기 → 비율 바꾸기) ----
+  const kvOf = (node, cv) => { const o = {}; node.vals.forEach((v, i) => o[rows[i]] = v); if (cv != null && cols.length) cv.split(PV_SEP).forEach((v, i) => o[cols[i]] = v); return o; };
+  const aggOf = (node, cv) => { const a = cv == null ? node.total : (node.cells.get(cv) || newAgg()); if (needQuota && quotaOK) a.quota = quotaFor(kvOf(node, cv), st.filters); return a; };
+  const pctOf = m => st.show !== 'raw' && !MEAS[m].num && m !== 'quota';
+  const cellVal = (m, node, cv) => {
+    const v = measureVal(m, aggOf(node, cv)); if (v == null || !pctOf(m)) return v;
+    const colAgg = n => cv == null ? n.total : (n.cells.get(cv) || newAgg());
+    const den = st.show === 'pctRow' ? node.total[m] : st.show === 'pctAll' ? root.total[m]
+      : st.show === 'pctParent' ? colAgg(node.parent || node)[m] : colAgg(root)[m];
+    return den ? v / den * 100 : null;
+  };
+  const fmtCell = (m, v) => pctOf(m) ? (v == null ? '–' : fmtP(v)) : fmtMeasure(m, v);
+  const deltaOf = (m, cur, prev) => {
+    if (cur == null || prev == null) return '';
+    const d = cur - prev, cls = d > 0 ? 'up' : d < 0 ? 'dn' : 'z', ar = d > 0 ? '▲' : d < 0 ? '▼' : '';
+    if (pctOf(m) || (MEAS[m].num && !MEAS[m].ratio)) return `<div class="d ${cls}">${ar}${Math.abs(d).toFixed(1)}%p</div>`;
+    if (MEAS[m].ratio) return `<div class="d ${cls}">${ar}${Math.abs(d).toFixed(2)}</div>`;
+    const p = prev ? d / prev * 100 : null;
+    return `<div class="d ${cls}">${ar}${fmtN(Math.abs(d))}${p != null ? ` (${d >= 0 ? '+' : ''}${p.toFixed(1)}%)` : ''}</div>`;
+  };
+  // 증감 기준 열: 마지막 열 항목만 다르고 앞 항목은 같은 열끼리 비교
+  const showDelta = !!st.delta && cols.length > 0 && colVals.length > 1;
+  const prefixOf = cv => cv.split(PV_SEP).slice(0, -1).join(PV_SEP);
+  const baseIdx = colVals.map((cv, i) => {
+    if (!showDelta) return -1;
+    if (st.delta === 'prev') return i > 0 && prefixOf(colVals[i - 1]) === prefixOf(cv) ? i - 1 : -1;
+    const j = colVals.findIndex(x => prefixOf(x) === prefixOf(cv)); return j === i ? -1 : j;
   });
 
-  const showDelta = st.delta && col && colVals.length > 1;
-  const showTotalCol = !!col;
-  // 머리행
+  // ---- 행 순서 ----
+  const sortM = st.sortBy && ms.includes(st.sortBy) ? st.sortBy : (ms.find(m => !MEAS[m].num && m !== 'quota') || 'apply');
+  const sv = n => { const v = MEAS[sortM].num || sortM === 'quota' ? measureVal(sortM, aggOf(n, null)) : n.total[sortM]; return v == null ? -Infinity : v; };
+  const kidsOf = n => {
+    let a = [...n.kids.values()]; const d = rows[n.lvl];
+    const byLabel = (A, B) => cmpVal(d, A.vals[n.lvl], B.vals[n.lvl]);
+    const byVal = (A, B) => (sv(B) - sv(A)) || byLabel(A, B);
+    const byAsc = (A, B) => { const a1 = sv(A), b1 = sv(B); return (a1 === -Infinity) - (b1 === -Infinity) || (a1 - b1) || byLabel(A, B); };
+    // 상위 N은 늘 지원(또는 첫 인원 수치)이 많은 순으로 고름
+    const firstC = ms.find(m => !MEAS[m].num && m !== 'quota') || 'apply';
+    if (n.lvl === 0 && st.top > 0) a = a.sort((A, B) => (B.total[firstC] - A.total[firstC]) || byLabel(A, B)).slice(0, st.top);
+    return a.sort(st.sort === 'value' ? byVal : st.sort === 'asc' ? byAsc : byLabel);
+  };
+  const out = []; const leaves = [];
+  const walk = n => {
+    for (const k of kidsOf(n)) {
+      if (k.lvl === rows.length) { out.push({ type: 'leaf', node: k }); leaves.push(k); }
+      else { walk(k); if (k.kids.size > 1) out.push({ type: 'sub', node: k }); }
+    }
+  };
+  if (rows.length) walk(root);
+
+  // ---- 칸 값 미리 계산 (색 칠하기용 범위도) ----
+  const showTotalCol = cols.length > 0 && colVals.length > 1; // 열 값이 하나뿐이면 '전체' 열은 같은 숫자라 숨김
+  const colList = [...colVals, ...(showTotalCol ? [null] : [])];
+  const rng = {};
+  const rowCells = r => colList.map(cv => ms.map(m => cellVal(m, r.node, cv)));
+  out.forEach(r => { r.vals = rowCells(r); if (r.type === 'leaf') r.vals.forEach((arr, ci) => { if (colList[ci] == null && showTotalCol) return; arr.forEach((v, mi) => { if (v == null) return; const R = rng[mi] || (rng[mi] = [v, v]); R[0] = Math.min(R[0], v); R[1] = Math.max(R[1], v); }); }); });
+  const totalRow = { type: 'total', node: root }; totalRow.vals = rowCells(totalRow);
+  const heatBg = (mi, v) => { const R = rng[mi]; if (!R || v == null || R[1] === R[0]) return ''; const t = (v - R[0]) / (R[1] - R[0]); return ` style="background:rgba(31,78,140,${(0.04 + t * 0.42).toFixed(3)})"`; };
+
+  // ---- 머리행 ----
+  const rhN = Math.max(1, rows.length);
   const thead = h('thead');
-  if (col) {
-    const tr1 = h('tr'); rows.forEach(d => tr1.append(h('th', { rowspan: 2 }, DIM[d].label)));
-    colVals.forEach(cv => tr1.append(h('th', { colspan: ms.length }, `${DIM[col].label.replace(/\(.*\)/, '')}: ${cv}`)));
-    if (showTotalCol) tr1.append(h('th', { colspan: ms.length }, '전체'));
-    const tr2 = h('tr'); [...colVals, ...(showTotalCol ? ['__t'] : [])].forEach(() => ms.forEach(m => tr2.append(h('th', null, MEAS[m].label))));
-    thead.append(tr1, tr2);
+  const mLabel = m => MEAS[m].label + (pctOf(m) ? ' %' : '');
+  if (!cols.length) {
+    const tr = h('tr'); (rows.length ? rows : ['']).forEach(d => tr.append(h('th', null, d ? DIM[d].label : '')));
+    ms.forEach(m => tr.append(h('th', null, mLabel(m)))); thead.append(tr);
   } else {
-    const tr1 = h('tr'); rows.forEach(d => tr1.append(h('th', null, DIM[d].label))); ms.forEach(m => tr1.append(h('th', null, MEAS[m].label))); thead.append(tr1);
+    const hr = cols.length + 1;
+    for (let lv = 0; lv < cols.length; lv++) {
+      const tr = h('tr');
+      if (lv === 0) (rows.length ? rows : ['']).forEach(d => tr.append(h('th', { rowspan: hr }, d ? DIM[d].label : '')));
+      let i = 0;
+      while (i < colVals.length) {
+        const pre = colVals[i].split(PV_SEP).slice(0, lv + 1).join(PV_SEP); let j = i;
+        while (j < colVals.length && colVals[j].split(PV_SEP).slice(0, lv + 1).join(PV_SEP) === pre) j++;
+        const v = colVals[i].split(PV_SEP)[lv];
+        tr.append(h('th', { colspan: (j - i) * ms.length }, lv === 0 ? `${shortLabel(cols[0])}: ${v}` : v));
+        i = j;
+      }
+      if (lv === 0 && showTotalCol) tr.append(h('th', { colspan: ms.length, rowspan: cols.length }, '전체'));
+      thead.append(tr);
+    }
+    const tr = h('tr'); colList.forEach(() => ms.forEach(m => tr.append(h('th', null, mLabel(m))))); thead.append(tr);
   }
   tbl.append(thead);
-  const tbody = h('tbody');
-  const keyValsOf = (vals, cv) => { const o = {}; rows.forEach((d, i) => { if (vals[i] != null) o[d] = vals[i]; }); if (col && cv != null && cv !== '__t') o[col] = cv; return o; };
-  const cellsHtml = (vals, cellMap, totalAgg) => {
-    let html = ''; let prev = null;
-    colVals.forEach(cv => {
-      const a = cellMap.get(cv) || newAgg(); attachQuota(a, keyValsOf(vals, col ? cv : null));
-      ms.forEach(m => {
-        const v = measureVal(m, a);
-        const d = showDelta && prev ? deltaHtml(m, v, measureVal(m, prev)) : '';
-        html += `<td class="n">${fmtMeasure(m, v)}${d}</td>`;
+
+  // ---- 본문 ----
+  const tbody = h('tbody'); let prevVals = [];
+  const cellsHtml = r => {
+    let html = '';
+    r.vals.forEach((arr, ci) => {
+      const cv = colList[ci];
+      arr.forEach((v, mi) => {
+        const m = ms[mi]; const b = cv != null ? baseIdx[ci] : -1;
+        const d = b >= 0 ? deltaOf(m, v, r.vals[b][mi]) : '';
+        const bg = st.heat && r.type === 'leaf' && !(cv == null && showTotalCol) ? heatBg(mi, v) : '';
+        html += `<td class="n"${bg}>${fmtCell(m, v)}${d}</td>`;
       });
-      prev = a;
     });
-    if (showTotalCol) { attachQuota(totalAgg, keyValsOf(vals, '__t')); ms.forEach(m => html += `<td class="n">${fmtMeasure(m, measureVal(m, totalAgg))}</td>`); }
     return html;
   };
-  let lastL1 = null; const exportRows = [];
-  const pushSub = (k) => {
-    const a = lvl1.get(k);
-    const tr = h('tr', { class: 'subtotal' });
-    tr.innerHTML = `<td>${esc(k)} 소계</td>` + rows.slice(1).map(() => '<td></td>').join('') + cellsHtml([k], a.cells, a.total);
-    tbody.append(tr);
-  };
-  glist.forEach((g, idx) => {
-    if (rows.length > 1 && lastL1 !== null && g.vals[0] !== lastL1) pushSub(lastL1);
-    const tr = h('tr');
-    tr.innerHTML = g.vals.map((v, i) => `<td>${i > 0 || g.vals[0] !== lastL1 || rows.length === 1 ? esc(v) : ''}</td>`).join('') + cellsHtml(g.vals, g.cells, g.total);
-    tbody.append(tr); lastL1 = g.vals[0];
+  out.forEach((r, ri) => {
+    const n = r.node; let heads = '';
+    if (r.type === 'leaf') {
+      let same = true;
+      n.vals.forEach((v, i) => { same = same && prevVals[i] === v && i < n.vals.length - 1; heads += `<td class="rh" data-i="${ri}" data-l="${i}">${same ? '' : esc(v)}</td>`; });
+      prevVals = n.vals;
+    } else {
+      for (let i = 0; i < rows.length; i++) heads += i === n.lvl - 1 ? `<td class="rh" data-i="${ri}" data-l="${i}">${esc(n.vals[i])} 소계</td>` : '<td></td>';
+      prevVals = [];
+    }
+    const tr = h('tr', r.type === 'sub' ? { class: 'subtotal' } : null); tr.innerHTML = heads + cellsHtml(r); tbody.append(tr);
   });
-  if (rows.length > 1 && lastL1 !== null) pushSub(lastL1);
   const trT = h('tr', { class: 'total' });
-  trT.innerHTML = `<td>합계</td>` + rows.slice(1).map(() => '<td></td>').join('') + cellsHtml([], colTotals, grand);
-  tbody.append(trT);
-  tbl.append(tbody);
-  $('#pvInfo').textContent = `${fmtN(data.length)}건 기준 · 행 ${glist.length}개`;
-  PV_LAST = { rows, col, ms, colVals, glist, quotaOK, needQuota, filters: st.filters };
-  // 도표 수치 선택지
+  trT.innerHTML = '<td class="rh" data-i="T">합계</td>' + '<td></td>'.repeat(rhN - 1) + cellsHtml(totalRow);
+  tbody.append(trT); tbl.append(tbody);
+  tbl.onclick = e => {
+    const td = e.target.closest('td.rh'); if (!td) return;
+    if (td.dataset.i === 'T') return rowMenu(null, null, td, root);
+    const r = out[+td.dataset.i]; const l = +td.dataset.l; if (!r) return;
+    let n = r.node; while (n.lvl > l + 1) n = n.parent; // 누른 칸 단계의 묶음(소계)·행
+    rowMenu(rows[l], r.node.vals[l], td, n);
+  };
+
+  const topNote = st.top > 0 && root.kids.size > st.top ? ` · 상위 ${st.top}개만 표시(합계는 전체)` : '';
+  $('#pvInfo').textContent = `${fmtN(data.length)}건 기준 · 행 ${leaves.length}개${topNote}`;
+  PV_LAST = { rows, cols, ms, colVals, leaves: rows.length ? leaves : [root], lvl1: rows.length ? kidsOf(root) : [root], root, quotaOK, needQuota, filters: st.filters, cellVal, pctOf };
+  // 정렬 기준 선택지
+  const sb = $('#pvSortBy'); sb.innerHTML = ms.map(m => `<option value="${m}">${MEAS[m].label}</option>`).join(''); sb.value = sortM;
+  // ---- 자동 해석: 마지막 두 해 비교 + 진행 중인 해 경고 ----
+  const ib = $('#pvInsight'); ib.innerHTML = '';
+  const yi = cols.indexOf('y');
+  if (yi === cols.length - 1 && yi >= 0 && colVals.length > 1) {
+    const yrs = [...new Set(colVals.map(cv => cv.split(PV_SEP)[yi]))].sort((a, b) => a - b);
+    const Y1 = yrs[yrs.length - 1], Y0 = yrs[yrs.length - 2];
+    if (Y0) {
+      const mI = ms.find(m => !MEAS[m].num && m !== 'quota') || ms[0];
+      const sumY = (node, y) => { const a = newAgg(); colVals.filter(cv => cv.split(PV_SEP)[yi] === y).forEach(cv => { const c = node.cells.get(cv); if (c) addAgg(a, c); }); if (needQuota && quotaOK) a.quota = quotaFor(Object.assign(kvOf(node, null), { y: Y1 === y ? y : y }), st.filters); return measureVal(mI, a); };
+      const t1 = sumY(root, Y1), t0 = sumY(root, Y0);
+      const fmtD = (a, b) => { if (a == null || b == null) return ''; const d = a - b; const s = MEAS[mI].num ? (MEAS[mI].ratio ? Math.abs(d).toFixed(2) : Math.abs(d).toFixed(1) + '%p') : fmtN(Math.abs(d)) + (b ? ` (${d >= 0 ? '+' : '-'}${Math.abs(d / b * 100).toFixed(1)}%)` : ''); return `<span class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : ''}${s}</span>`; };
+      let html = `<b>${Y0} → ${Y1} ${MEAS[mI].label}</b>: 전체 ${fmtMeasure(mI, t0)} → ${fmtMeasure(mI, t1)} ${fmtD(t1, t0)}`;
+      if (rows.length) {
+        const ch = leaves.map(n => ({ n, a: sumY(n, Y1), b: sumY(n, Y0) })).filter(x => x.a != null && x.b != null).map(x => ({ ...x, d: x.a - x.b }));
+        const nm = x => esc(x.n.vals.join(' / '));
+        const ups = ch.filter(x => x.d > 0).sort((p, q) => q.d - p.d).slice(0, 3), dns = ch.filter(x => x.d < 0).sort((p, q) => p.d - q.d).slice(0, 3);
+        if (ups.length) html += `<br>많이 늘어난 곳: ${ups.map(x => `${nm(x)} ${fmtD(x.a, x.b)}`).join(' · ')}`;
+        if (dns.length) html += `<br>많이 줄어든 곳: ${dns.map(x => `${nm(x)} ${fmtD(x.a, x.b)}`).join(' · ')}`;
+      }
+      // 진행 중인 해: 시기·차수가 앞 해보다 적으면 경고
+      const rset = y => new Set(data.filter(f => String(f.y) === y).map(f => f.t + f.r));
+      const s1 = rset(Y1), s0 = rset(Y0);
+      if (s1.size && s1.size < s0.size && ![...s0].every(x => s1.has(x)))
+        html += `<br><span class="dn">주의</span>: ${Y1}학년도는 아직 일부 시기·차수만 있습니다(${[...new Set(data.filter(f => String(f.y) === Y1).map(f => f.t + ' ' + f.r))].join(', ')}). 공정하게 비교하려면 위 "기준 년도 진행분까지만 비교"를 켜세요.`;
+      ib.innerHTML = `<div class="ins-box">${html}</div>`;
+    }
+  }
+  rpTitle();
   const chm = $('#chMeasure'), keep = chm.value;
-  chm.innerHTML = ms.map(m => `<option value="${m}">${MEAS[m].label}</option>`).join('');
-  if (ms.includes(keep)) chm.value = keep;
+  const cntMs = ms.filter(m => !MEAS[m].num && m !== 'quota');
+  chm.innerHTML = (cntMs.length > 1 ? `<option value="__all">인원 수치 모두 (${cntMs.map(m => MEAS[m].label).join('·')})</option>` : '') + ms.map(m => `<option value="${m}">${MEAS[m].label}</option>`).join('');
+  const okM = m => m === '__all' ? cntMs.length > 1 : ms.includes(m);
+  const wantM = st.chart.m && okM(st.chart.m) ? st.chart.m : keep;
+  chm.value = okM(wantM) ? wantM : ms[0];
+  if (st.chart.type) $('#chType').value = st.chart.type;
   renderPivotChart();
+}
+// 표의 행 이름을 누르면: 이 값만 보기 / 빼고 보기
+function rowMenu(dim, val, anchor, node) {
+  closeMenu(); closePop();
+  const st = pvState(), c = st.chart;
+  const setF = list => { if (list.length) st.filters[dim] = list; else delete st.filters[dim]; pvChanged(); };
+  const others = () => [...new Set(filterFacts(st.filters).map(f => String(f[dim])))].filter(v => v !== val);
+  // 도표에 넣기·빼기: 지금 도표에 그려진 행을 출발점으로 삼아 하나씩 더하고 뺌
+  const k = node ? nodeKey(node) : null;
+  const inChart = node && PV_LAST && chartNodes().some(n => nodeKey(n) === k);
+  const setChart = (keys) => { c.picks = keys; c.sel = 'pick'; pvChanged(); };
+  const curKeys = () => PV_LAST ? chartNodes().map(nodeKey) : [];
+  menuEl = h('div', { class: 'menu' },
+    h('div', { class: 'muted small', style: 'padding:4px 10px' }, dim ? `${shortLabel(dim)}: ${val}` : '합계'),
+    dim ? h('button', { onclick: () => { closeMenu(); setF([val]); } }, '이것만 보기') : '',
+    dim ? h('button', { onclick: () => { closeMenu(); setF(others()); } }, '이것 빼고 보기') : '',
+    dim && (st.filters[dim] || []).length ? h('button', { onclick: () => { closeMenu(); setF([]); } }, `${shortLabel(dim)} 거르기 풀기`) : '',
+    node ? h('button', { onclick: () => { closeMenu(); setChart([k]); } }, '📈 도표에 이것만') : '',
+    node ? h('button', { onclick: () => { closeMenu(); setChart(inChart ? curKeys().filter(x => x !== k) : [...curKeys(), k]); } }, inChart ? '📉 도표에서 빼기' : '📈 도표에 더하기') : '');
+  document.body.append(menuEl);
+  const r = anchor.getBoundingClientRect();
+  menuEl.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - 180) + 'px';
+  menuEl.style.top = (r.bottom + scrollY + 2) + 'px';
 }
 
 /* =========================================================
@@ -1224,27 +1792,133 @@ function mkChart(id, cfg) {
   charts[id] = new Chart(document.getElementById({ pv: 'pvChart', q: 'qChart', dash: 'dashChart', en: 'enChart' }[id]), cfg);
   return charts[id];
 }
+// 도표에 넣을 행: 합계 / 큰 묶음(1단계) / 각 행 / 직접 고른 것
+const nodeKey = n => n.lvl === 0 ? '__total' : n.vals.join(PV_SEP);
+const nodeName = n => n.lvl === 0 ? '합계' : n.vals.join(' / ') + (PV_LAST && n.lvl < PV_LAST.rows.length ? ' 소계' : '');
+function chartNodes() {
+  const { rows, leaves, lvl1, root } = PV_LAST; const c = pvState().chart;
+  if (!rows.length || c.sel === 'total') return [root];
+  if (c.sel === 'sub') return lvl1;
+  if (c.sel === 'pick') { const set = new Set(c.picks); const r = [root, ...(rows.length > 1 ? lvl1 : []), ...leaves].filter(n => set.has(nodeKey(n))); return r.length ? r : [root]; }
+  return leaves;
+}
+function openChartPick() {
+  if (!PV_LAST) return;
+  closePop(); closeMenu();
+  const st = pvState(), c = st.chart, cur = new Set(c.picks);
+  const { rows, leaves, lvl1, root } = PV_LAST;
+  const groups = [['합계', [root]], ...(rows.length > 1 ? [['큰 묶음 (소계)', lvl1]] : []), ['표의 각 행', leaves]];
+  const list = h('div', { class: 'list' });
+  const apply = () => { c.picks = [...cur]; c.sel = 'pick'; $('#chSel').value = 'pick'; pvChanged(true); };
+  const draw = q => {
+    list.innerHTML = '';
+    for (const [g, ns] of groups) {
+      const items = ns.filter(n => !q || nodeName(n).includes(q)); if (!items.length) continue;
+      list.append(h('div', { class: 'muted small', style: 'margin:6px 0 2px;font-weight:700' }, g));
+      for (const n of items) {
+        const k = nodeKey(n); const cb = h('input', { type: 'checkbox' }); cb.checked = cur.has(k);
+        cb.onchange = () => { cb.checked ? cur.add(k) : cur.delete(k); apply(); };
+        list.append(h('label', null, cb, h('span', null, nodeName(n)), h('span', { class: 'cnt' }, fmtN(n.total.apply || n.total.ent))));
+      }
+    }
+  };
+  const search = h('input', { type: 'text', placeholder: '검색', style: 'width:100%', oninput: e => draw(e.target.value) });
+  popEl = h('div', { class: 'pop' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '도표에 넣을 행'),
+      h('span', null, h('button', { class: 'x', onclick: () => { cur.clear(); draw(search.value); apply(); } }, '모두 해제'), h('button', { class: 'x', onclick: closePop }, '닫기'))),
+    search, list,
+    h('div', { class: 'muted small', style: 'margin-top:6px' }, '표에서 행 이름을 눌러도 도표에 넣고 뺄 수 있습니다. 숫자는 지원 인원.'));
+  draw('');
+  document.body.append(popEl);
+  const r = $('#chSel').getBoundingClientRect();
+  popEl.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - 340) + 'px';
+  popEl.style.top = (r.bottom + scrollY + 4) + 'px';
+}
 function renderPivotChart() {
   if (!PV_LAST || !window.Chart) return;
-  const { rows, col, colVals, glist } = PV_LAST; const m = $('#chMeasure').value; if (!m) return;
+  const { rows, cols, colVals, root, ms } = PV_LAST; const m = $('#chMeasure').value;
+  const c = pvState().chart;
   const type = $('#chType').value, top = Number($('#chTop').value);
-  const filters = PV_LAST.filters;
-  const list = glist.slice(0, top);
-  const labels = list.map(g => g.vals.join(' / ') || '전체');
-  const datasets = colVals.map((cv, i) => ({
-    label: col ? cv : MEAS[m].label,
-    data: list.map(g => { const a = g.cells.get(cv) || newAgg(); if (PV_LAST.needQuota && PV_LAST.quotaOK) { const kv = {}; rows.forEach((d, j) => kv[d] = g.vals[j]); if (col) kv[col] = cv; a.quota = quotaFor(kv, filters); } const v = measureVal(m, a); return v == null ? null : +v.toFixed(2); }),
-    backgroundColor: PALETTE[i % PALETTE.length], borderColor: PALETTE[i % PALETTE.length], tension: .2
-  }));
-  if (!rows.length) return;
+  $('#chPick').style.display = c.sel === 'pick' ? '' : 'none'; $('#chPickN').textContent = c.picks.length ? `(${c.picks.length})` : '';
+  const kill = () => { if (charts.pv) { charts.pv.destroy(); delete charts.pv; } };
+  const nodes = chartNodes().slice(0, top);
+  if (!nodes.length || !colVals.length) return kill();
+  const r2 = v => v == null ? null : +v.toFixed(2);
+  const color = i => PALETTE[i % PALETTE.length];
+  const colName = cv => cols.length ? cv.split(PV_SEP).join(' · ') : '전체';
+  // 가로축: 자동이면 넣을 행이 적고(6개 이하) 열이 여러 개일 때 열(년도 등)을 가로축으로 — 흐름을 보기 좋게
+  const canCols = cols.length > 0 && colVals.length > 1;
+  const axis = c.axis === 'cols' ? (canCols ? 'cols' : 'rows') : c.axis === 'rows' ? 'rows' : (canCols && nodes.length <= 6 ? 'cols' : 'rows');
+  let labels, datasets, stacked = type === 'stack' || type === 'stack100', title, yMax;
+  if (type === 'funnel') {
+    const steps = ms.filter(x => !MEAS[x].num && x !== 'quota');
+    if (!steps.length) return kill();
+    labels = steps.map(x => MEAS[x].label);
+    let series;
+    if (nodes.length === 1 && canCols) series = colVals.map(cv => ({ name: colName(cv), get: x => PV_LAST.cellVal(x, nodes[0], cv) }));
+    else if (nodes.length <= 10) series = nodes.map(n => ({ name: nodeName(n), get: x => PV_LAST.cellVal(x, n, null) }));
+    else series = colVals.map(cv => ({ name: colName(cv), get: x => PV_LAST.cellVal(x, root, cols.length ? cv : null) }));
+    datasets = series.map((s, i) => ({ label: s.name, data: steps.map(x => r2(s.get(x))), backgroundColor: color(i), borderColor: color(i) }));
+    title = '선발 단계별 인원' + (nodes.length === 1 ? ` — ${nodeName(nodes[0])}` : ''); stacked = false;
+  } else if (m === '__all') {
+    // 인원 수치(지원·합격·입학 등)를 한 도표에: 넣을 행이 하나면 수치별 선, 여럿이면 첫 수치만으로는 부족하니 행×수치
+    const cms = ms.filter(x => !MEAS[x].num && x !== 'quota');
+    const series = nodes.length === 1 ? cms.map(x => ({ name: MEAS[x].label, n: nodes[0], x }))
+      : nodes.flatMap(n => cms.map(x => ({ name: `${nodeName(n)} ${MEAS[x].label}`, n, x })));
+    if (canCols) {
+      labels = colVals.map(colName);
+      datasets = series.slice(0, 12).map((s, i) => ({ label: s.name, data: colVals.map(cv => r2(PV_LAST.cellVal(s.x, s.n, cv))), backgroundColor: color(i), borderColor: color(i), tension: .2 }));
+    } else {
+      labels = cms.map(x => MEAS[x].label);
+      datasets = nodes.slice(0, 12).map((n, i) => ({ label: nodeName(n), data: cms.map(x => r2(PV_LAST.cellVal(x, n, null))), backgroundColor: color(i), borderColor: color(i) }));
+    }
+    title = '인원 흐름' + (nodes.length === 1 ? ` — ${nodeName(nodes[0])}` : '');
+    stacked = false; // 지원·합격·입학은 서로 포함 관계라 쌓으면 안 됨
+  } else {
+    if (!m) return kill();
+    title = MEAS[m].label + (PV_LAST.pctOf(m) ? ' — ' + $('#pvShow').selectedOptions[0].text : '') + (nodes.length === 1 ? ` — ${nodeName(nodes[0])}` : '');
+    if (type === 'stack100') {
+      const raw = (n, cv) => { const v = measureVal(m, (cols.length ? n.cells.get(cv) : n.total) || newAgg()); return v || 0; };
+      if (axis === 'cols' || !rows.length) {
+        labels = colVals.map(colName);
+        const sums = colVals.map(cv => nodes.reduce((s, n) => s + raw(n, cv), 0));
+        datasets = nodes.map((n, i) => ({ label: nodeName(n), data: colVals.map((cv, j) => sums[j] ? r2(raw(n, cv) / sums[j] * 100) : null), backgroundColor: color(i) }));
+      } else {
+        labels = nodes.map(nodeName);
+        datasets = colVals.map((cv, i) => ({ label: colName(cv), data: nodes.map(n => { const s = colVals.reduce((a, x) => a + raw(n, x), 0); return s ? r2(raw(n, cv) / s * 100) : null; }), backgroundColor: color(i) }));
+      }
+      title = MEAS[m].label + ' 구성비(%)'; yMax = 100;
+    } else if (axis === 'cols') {
+      labels = colVals.map(colName);
+      datasets = nodes.map((n, i) => ({ label: nodeName(n), data: colVals.map(cv => r2(PV_LAST.cellVal(m, n, cv))), backgroundColor: color(i), borderColor: color(i), tension: .2 }));
+    } else {
+      labels = nodes.map(nodeName);
+      datasets = colVals.map((cv, i) => ({ label: cols.length ? colName(cv) : MEAS[m].label, data: nodes.map(n => r2(PV_LAST.cellVal(m, n, cv))), backgroundColor: color(i), borderColor: color(i), tension: .2 }));
+    }
+  }
   const horizontal = type === 'hbar';
+  const valAx = { stacked, beginAtZero: true, ...(yMax ? { max: yMax } : {}) };
+  // 막대·꺾은선 위에 값 표시 (점·막대가 많지 않을 때만)
+  const nPts = datasets.reduce((s, d) => s + d.data.length, 0);
+  const valueLabels = { id: 'valueLabels', afterDatasetsDraw(ch) {
+    if (nPts > 40 || type === 'stack100' || stacked) return;
+    const ctx = ch.ctx; ctx.save(); ctx.font = '11px sans-serif'; ctx.fillStyle = '#333'; ctx.textAlign = horizontal ? 'left' : 'center';
+    ch.data.datasets.forEach((d, i) => { const meta = ch.getDatasetMeta(i); if (meta.hidden) return;
+      meta.data.forEach((el, j) => { const v = d.data[j]; if (v == null) return; const t = Number(v).toLocaleString('ko-KR');
+        // 선이 여러 개면 마지막 선의 숫자는 점 아래에 써서 겹치지 않게
+        const below = type === 'line' && ch.data.datasets.length > 1 && i === ch.data.datasets.length - 1;
+        if (horizontal) ctx.fillText(t, el.x + 4, el.y + 4); else ctx.fillText(t, el.x, below ? el.y + 15 : el.y - 6); }); });
+    ctx.restore(); } };
   mkChart('pv', {
     type: type === 'line' ? 'line' : 'bar',
     data: { labels, datasets },
+    plugins: [valueLabels],
     options: {
       responsive: true, maintainAspectRatio: false, indexAxis: horizontal ? 'y' : 'x',
-      plugins: { legend: { display: !!col }, title: { display: true, text: MEAS[m].label } },
-      scales: { x: { stacked: type === 'stack', ticks: { autoSkip: false, maxRotation: 60 } }, y: { stacked: type === 'stack', beginAtZero: true } }
+      layout: { padding: { top: 16, right: 24 } },
+      plugins: { legend: { display: datasets.length > 1 }, title: { display: true, text: title },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed[horizontal ? 'x' : 'y'] == null ? '–' : Number(c.parsed[horizontal ? 'x' : 'y']).toLocaleString('ko-KR')}${type === 'stack100' ? '%' : ''}` } } },
+      scales: horizontal ? { y: { stacked, ticks: { autoSkip: false } }, x: { ...valAx, grace: '8%' } } : { x: { stacked, offset: true, ticks: { autoSkip: false, maxRotation: 60 } }, y: { ...valAx, grace: yMax ? 0 : '8%' } }
     }
   });
 }
@@ -1352,6 +2026,14 @@ function renderQuota() {
     P.map(p => `<td class="n">${fmtN(tot.M[p])}</td>`).join('') + `<td class="n">${fmtN(tot.readM)}</td><td class="n">${fmtN(tot.sM)}</td>` +
     `<td class="n">${fmtN(tot.sum)}</td><td class="n${tot.quota - tot.sum < 0 ? ' neg' : ''}">${fmtN(tot.quota - tot.sum)}</td><td class="n">${tot.quota ? fmtP(tot.sum / tot.quota * 100) : '–'}</td>`;
   tb.append(trT); tbl.append(tb);
+  // 전체 충원이 정원을 넘으면 이유를 바로 알려 줌 (정원 초과 입학은 실제로는 없으므로 데이터 차이 신호)
+  if (basis === 'ent' && tot.quota && tot.sum > tot.quota) {
+    const over = tot.sum - tot.quota;
+    const msg = !rosterInfo.length
+      ? `충원 합계가 정원보다 ${over}명 많습니다. 입학생 명단(신입생명부)이 없어 '등록완료' 인원으로 세고 있어서 그렇습니다(등록 후 포기·미입학자 포함). 데이터 관리 탭에서 ${Y}학년도 신입생명부(전기·후기)를 올리면 실제 입학 인원으로 맞춰집니다.`
+      : `충원 합계가 정원보다 ${over}명 많습니다. 입학생 명단(신입생명부)의 인원이 잔여정원현황 파일과 다를 수 있습니다(명부 작성 시점 차이 등). 잔여정원현황의 신입생 수와 대조해 보세요.`;
+    note.prepend(h('div', { class: 'warn' }, msg));
+  }
   // 단위 추가
   const addRow = h('tr', { class: 'noexp' }); const td = h('td', { colspan: 99, class: 'small' });
   const nameIn = h('input', { type: 'text', placeholder: '정원단위 이름 (예: 한국OO연구원 스쿨)', style: 'width:260px' });
@@ -1389,30 +2071,54 @@ function renderDash() {
   const body = $('#dashBody'); body.innerHTML = '';
   if (!FACTS.length) { body.innerHTML = '<div class="muted">데이터 관리 탭에서 지원자 로데이터를 올리면 여기에 요약이 나옵니다.</div>'; return; }
   const termsOf = y => new Set(FACTS.filter(f => f.y === y).map(f => f.t));
-  const sumOf = (y, t, onlyTerms) => { const a = newAgg(); for (const f of FACTS) if (f.y === y && (!t || f.t === t) && (!onlyTerms || onlyTerms.has(f.t)) && (!C || f.cls === C)) addAgg(a, f); return a; };
+  // tr: 모집전형(일반전형·특별전형·계약학과전형). 없으면 전체
+  const sumOf = (y, t, onlyTerms, tr) => { const a = newAgg(); for (const f of FACTS) if (f.y === y && (!t || f.t === t) && (!onlyTerms || onlyTerms.has(f.t)) && (!C || f.cls === C) && (!tr || f.tr === tr)) addAgg(a, f); return a; };
   const items = [['apply', '지원'], ['fin', '최종합격'], ['reg', '등록완료'], ['ent', '최종입학'], ['r_fin', '합격률'], ['r_reg', '등록률']];
+  // 전형별 줄: 전체 → 일반전형 → 특별전형 (계약학과전형은 그 해 데이터가 있을 때만)
+  const TRS = [['전체', ''], ['일반전형', '일반전형'], ['특별전형', '특별전형'], ['계약학과전형', '계약학과전형']];
   for (const t of ['전기', '후기', '']) {
     const curTerms = termsOf(Y);
-    const cur = sumOf(Y, t), prev = sumOf(Y - 1, t, t ? null : curTerms);
+    const cur = sumOf(Y, t);
     if (!cur.apply && !cur.ent) continue;
     if (!t && curTerms.size < 2 && ['전기', '후기'].some(x => curTerms.has(x))) continue; // 한 시기뿐이면 연간 카드 생략
     const yearHasRoster = t ? S.rosters.some(r => r.y === Y && (r.t === t || r.t === '연간')) : S.rosters.some(r => r.y === Y);
     body.append(h('h3', null, `${Y}학년도 ${t || '연간 합계'}`, yearHasRoster ? h('span', { class: 'tag' }, '입학생 명단 반영') : ''));
-    const k = h('div', { class: 'kpis' });
-    for (const [m, lab] of items) {
-      const v = measureVal(m, cur), pv = measureVal(m, prev);
-      const card = h('div', { class: 'kpi' }, h('div', { class: 'k' }, lab), h('div', { class: 'v' }, fmtMeasure(m, v)));
-      if (prev.apply || prev.ent) card.insertAdjacentHTML('beforeend', deltaHtml(m, v, pv).replace('class="d', 'title="전년 같은 시기 대비" class="d') || '');
-      const rn = ['apply', 'fin', 'reg', 'ent'].includes(m) ? refNoteFor(Y, t, m, C) : '';
-      if (rn) card.append(h('div', { class: 'refnote', title: '공식 수치 대조 탭에서 넣은 값 (참고)' }, '공식: ' + rn));
-      k.append(card);
+    for (const [trLab, tr] of TRS) {
+      const c = sumOf(Y, t, null, tr), prev = sumOf(Y - 1, t, t ? null : curTerms, tr);
+      if (tr && !c.apply && !c.ent) continue;
+      const k = h('div', { class: 'kpis' + (tr ? ' sm' : '') });
+      for (const [m, lab] of items) {
+        const v = measureVal(m, c), pv = measureVal(m, prev);
+        const card = h('div', { class: 'kpi' }, h('div', { class: 'k' }, lab), h('div', { class: 'v' }, fmtMeasure(m, v)));
+        if (prev.apply || prev.ent) card.insertAdjacentHTML('beforeend', deltaHtml(m, v, pv).replace('class="d', 'title="전년 같은 시기 대비" class="d') || '');
+        const rn = !tr && ['apply', 'fin', 'reg', 'ent'].includes(m) ? refNoteFor(Y, t, m, C) : '';
+        if (rn) card.append(h('div', { class: 'refnote', title: '공식 수치 대조 탭에서 넣은 값 (참고)' }, '공식: ' + rn));
+        k.append(card);
+      }
+      body.append(h('div', { class: 'kpirow' + (tr ? '' : ' all') }, h('div', { class: 'lab' }, trLab), k));
     }
-    body.append(k);
   }
   // 추이
   const labels = ys.map(String);
   const series = [['apply', '지원'], ['fin', '최종합격'], ['ent', '최종입학']].map(([m, lab], i) => ({ label: lab, data: ys.map(y => sumOf(y, '')[m]), borderColor: PALETTE[i], backgroundColor: PALETTE[i], tension: .2 }));
-  mkChart('dash', { type: 'line', data: { labels, datasets: series }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } });
+  // 점 위에 인원 숫자 표시 (도표 프로그램에 기본 기능이 없어 직접 그림)
+  const pointLabels = {
+    id: 'pointLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart; ctx.save();
+      ctx.font = '600 11px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      chart.data.datasets.forEach((ds, i) => {
+        const meta = chart.getDatasetMeta(i); if (meta.hidden) return;
+        // 최종합격·최종입학은 값이 가까워 겹치므로 맨 아래 줄(최종입학)은 점 아래에 씀
+        const below = i === chart.data.datasets.length - 1;
+        ctx.textBaseline = below ? 'top' : 'bottom';
+        meta.data.forEach((pt, j) => { const v = ds.data[j]; if (v == null) return; ctx.fillStyle = ds.borderColor; ctx.fillText(fmtN(v), pt.x, below ? pt.y + 6 : pt.y - 6); });
+      });
+      ctx.restore();
+    }
+  };
+  mkChart('dash', { type: 'line', data: { labels, datasets: series }, plugins: [pointLabels],
+    options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18, left: 14, right: 22 } }, scales: { y: { beginAtZero: true, grace: '8%' } } } });
 }
 
 /* =========================================================
@@ -1452,10 +2158,12 @@ function renderDataSummary() {
   t2.append(b2); box.append(h('h3', null, '입학생 명단'), t2);
   // 정원
   const qy = new Map(); for (const [k, v] of Object.entries(S.quota.values)) { const [y, c] = k.split('|'); const kk = y + '|' + c; qy.set(kk, (qy.get(kk) || 0) + v); }
-  const t3 = h('table', { class: 'grid', style: 'width:auto' }); t3.innerHTML = '<thead><tr><th>학년도</th><th>구분</th><th>정원 합계</th><th></th></tr></thead>';
+  const t3 = h('table', { class: 'grid', style: 'width:auto' }); t3.innerHTML = '<thead><tr><th>학년도</th><th>구분</th><th>정원 합계</th><th>출처 파일</th><th></th></tr></thead>';
   const b3 = h('tbody');
-  [...qy.entries()].sort().forEach(([k, v]) => { const [y, c] = k.split('|'); b3.append(h('tr', null, h('td', null, y), h('td', null, c), h('td', { class: 'n' }, fmtN(v)),
-    h('td', null, h('button', { class: 'x', onclick: async () => { if (!confirm(`${y} ${c} 정원을 삭제할까요?`)) return; for (const kk of Object.keys(S.quota.values)) if (kk.startsWith(k + '|')) delete S.quota.values[kk]; await saveAll(['quota']); refreshAll(); } }, '✕')))); });
+  [...qy.entries()].sort().forEach(([k, v]) => { const [y, c] = k.split('|'); const src = S.quota.src?.[k];
+    b3.append(h('tr', null, h('td', null, y), h('td', null, c), h('td', { class: 'n' }, fmtN(v)),
+    h('td', { class: 'small muted' }, src ? src.file + (src.residual ? '' : ' (여러 해 요약표)') : '예전에 넣은 값 — 정원 파일을 다시 넣으면 정리됩니다'),
+    h('td', null, h('button', { class: 'x', onclick: async () => { if (!confirm(`${y} ${c} 정원을 삭제할까요?`)) return; for (const kk of Object.keys(S.quota.values)) if (kk.startsWith(k + '|')) delete S.quota.values[kk]; if (S.quota.src) delete S.quota.src[k]; await saveAll(['quota']); refreshAll(); } }, '✕')))); });
   if (!qy.size) b3.append(h('tr', null, h('td', { colspan: 4, class: 'muted' }, '정원 없음')));
   t3.append(b3); box.append(h('h3', null, '정원'), t3);
 }
@@ -1550,16 +2258,6 @@ if (EMBED) {
   window.alert = m => toast(String(m));
   window.confirm = () => { toast('이 화면(아티팩트)에서는 삭제·덮어쓰기를 할 수 없습니다. PC 앱에서 해 주세요.'); return false; };
 }
-// iPad(홈 화면 앱)에서는 파일 내려받기 대신 공유 시트(→ "파일에 저장")를 엶
-const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-async function saveBlob(name, blob) {
-  if (IOS && navigator.canShare) {
-    try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
-      if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } }
-    catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  const url = URL.createObjectURL(blob); h('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
 function canDownload() { if (!EMBED) return true; toast('이 화면(아티팩트)에서는 파일 저장이 막혀 있습니다. PC 앱에서 저장해 주세요.'); return false; }
 
 /* =========================================================
@@ -1576,6 +2274,9 @@ function refreshAll() {
     sel.innerHTML = opts.map(y => `<option>${y}</option>`).join('');
     sel.value = keep && opts.includes(Number(keep)) ? keep : thisY + 1;
   }
+  renderReports();
+  // 분석 모음 모드에서는 데이터가 바뀔 때마다 고른 분석을 다시 적용(새 년도가 자동으로 들어오게)
+  if (FACTS.length && !S.settings.pvCustom) rpApply();
   renderDash(); renderPivot(); renderQuota(); renderRefs(); renderEnroll(); renderDataSummary(); renderSettings();
   const yrs = [...new Set(S.records.map(r => r.y))].sort();
   setStatus(S.records.length ? `지원자 ${fmtN(S.records.length)}건 (${yrs[0]}~${yrs[yrs.length - 1]}) · 명단 ${fmtN(S.rosters.length)}명 · 정원 ${quotaYears().length}개년` : '데이터 없음 — 데이터 관리 탭에서 올려주세요');
@@ -1590,7 +2291,7 @@ function bindUploads() {
   $('#bkExport').onclick = () => {
     if (!canDownload()) return;
     const blob = new Blob([JSON.stringify(Object.assign({ v: 2 }, Object.fromEntries(STORE_KEYS.map(k => [k, S[k]]))))], { type: 'application/json' });
-    saveBlob(`입학통계앱_백업_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`, blob);
+    h('a', { href: URL.createObjectURL(blob), download: `입학통계앱_백업_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json` }).click();
   };
   $('#bkImport').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; e.target.value = '';
@@ -1615,7 +2316,11 @@ function bindUploads() {
     $$('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
     closePop();
     Object.values(charts).forEach(c => c && c.resize());
+    // 다음에 열 때 마지막으로 보던 탭에서 시작 (데이터를 넣는 탭들은 제외)
+    if (!['data', 'help'].includes(b.dataset.tab)) { S.settings.lastTab = b.dataset.tab; saveAll(['settings']); }
   });
+  const last = S.settings.lastTab && $(`#nav button[data-tab="${S.settings.lastTab}"]`);
+  if (last && S.records.length) last.click();
 }
 
 /* =========================================================
@@ -2165,9 +2870,16 @@ window.App = { S, ingestWorkbook: (kind, name, wb) => ingest(kind, [{ name, wb }
   const miss = [!window.XLSX && '엑셀 읽기(SheetJS)', !window.Chart && '도표(Chart.js)'].filter(Boolean);
   if (miss.length) { const w = $('#libwarn'); w.style.display = 'block'; w.textContent = `${miss.join(', ')} 프로그램을 인터넷에서 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요. (저장된 데이터는 그대로입니다)`; }
   if (EMBED && window.XLSX) { try { XLSX.writeFile = () => { canDownload(); }; } catch (e) {} }
-  else if (window.XLSX) { XLSX.writeFile = (wb, name) => saveBlob(name, new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); }
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !EMBED) navigator.serviceWorker.register('sw.js').catch(() => {});
-  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  // 웹 주소(https)로 열었을 때: 오프라인에서도 열리게 하고, 저장한 데이터를 기기가 지우지 않도록 요청
+  if (!EMBED && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    if ('serviceWorker' in navigator) {
+      // 열 때마다 새 버전이 올라왔는지 확인하고, 새 버전이 자리 잡으면 한 번 새로 고침해 바로 보이게 함
+      const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+    }
+    try { navigator.storage?.persist?.(); } catch (e) {}
+  }
   await DB.open();
   if (EMBED || !DB.db) {
     const w = $('#libwarn'); w.style.display = 'block';

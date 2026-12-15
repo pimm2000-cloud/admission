@@ -1,13 +1,42 @@
-// 앱 파일을 기기에 담아 두어 인터넷 없이도 열리게 함. 데이터(IndexedDB)는 여기서 다루지 않음.
-const CACHE = 'ust-admission-v1';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'lib/xlsx.full.min.js', 'lib/chart.umd.min.js'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
+// 입학 통계 앱 오프라인 지원: 앱 화면과 엑셀·도표 프로그램을 기기에 보관해 인터넷 없이도 열리게 함.
+// 앱을 고쳐 다시 올리면 VERSION을 바꿔 새 화면을 받게 함.
+const VERSION = 'v3';
+const CACHE = 'ust-admission-' + VERSION;
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const LIBS = [
+  'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.addAll(CORE);
+    for (const u of LIBS) { try { await c.add(new Request(u, { mode: 'no-cors' })); } catch (err) {} }
+    self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    self.clients.claim();
+  })());
+});
+
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const isPage = e.request.mode === 'navigate';
-  // 화면(index.html)은 인터넷 먼저 → 새 버전 반영, 안 되면 담아 둔 것. 나머지는 담아 둔 것 먼저.
-  e.respondWith(isPage
-    ? fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put('index.html', c)); return r; }).catch(() => caches.match('index.html'))
-    : caches.match(e.request).then(r => r || fetch(e.request)));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const isLib = LIBS.includes(req.url);
+  if (url.origin === location.origin) {
+    // 앱 화면: 인터넷이 되면 새 버전, 안 되면 보관본
+    // cache:'no-cache' → 기기에 저장된 옛 파일을 쓰지 말고 서버에 늘 새 버전이 있는지 확인
+    // (페이지 열기 요청은 옵션을 붙여 다시 만들 수 없어서 주소로 새로 요청함)
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return r; })
+      .catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+  } else if (isLib) {
+    // 엑셀·도표 프로그램: 보관본 먼저
+    e.respondWith(caches.match(req).then(r => r || fetch(req)));
+  }
 });
